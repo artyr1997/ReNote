@@ -271,6 +271,8 @@ final class SpacePage: Page {
             title.frame = NSRect(x: right.minX + 24, y: right.minY, width: right.width - 48, height: 28)
             bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 40, width: right.width - 48, height: max(0, right.height - 40))
         }
+        // the sides traded (Arrange): the list on the right, the note on the left
+        for v in [shape, search, listScroll, title, bodyScroll, compactTitle] as [NSView] { v.frame = Spacing.side(v.frame, W) }
         list.frame.size.width = listScroll.contentSize.width
         list.layoutRows()
     }
