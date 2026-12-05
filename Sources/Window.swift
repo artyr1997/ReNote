@@ -68,7 +68,7 @@ final class NoteWindow: NSWindow {
     override func accessibilitySubrole() -> NSAccessibility.Subrole? { .standardWindow }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, host.key(event) { return }
+        if event.type == .keyDown, !Words.renaming, host.key(event) { return }
         super.sendEvent(event)
     }
 
