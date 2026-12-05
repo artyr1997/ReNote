@@ -85,6 +85,8 @@ final class EditPage: Page {
         selector.addSubview(mark)
         selector.addSubview(next)
         addSubview(selector)
+        Hints.mark(title, "Title", "The note's title.")
+        Hints.mark(selector, "Space", "The note's space. < and > move it to another.")
         [back, nova, drawButton].forEach(addSubview)
     }
 

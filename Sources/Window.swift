@@ -168,6 +168,7 @@ final class Host: Flipped {
         addSubview(info)
         addSubview(strip)
         addSubview(marks)
+        Hints.mark(marks, "Focus", "The diamond: this window has the focus. P: pinned to its place (⌃⌥P).")
     }
 
     required init?(coder: NSCoder) { fatalError() }

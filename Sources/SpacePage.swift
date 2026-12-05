@@ -64,6 +64,10 @@ final class SpacePage: Page {
         body.onChange = { [weak self] in self?.changed() }
         addSubview(bodyScroll)
         [home, nova, full].forEach(addSubview)
+        Hints.mark(shape) { [weak self] in Hint(name: self?.space?.english ?? "Space", words: "The space you are in, its shape and its name.") }
+        Hints.mark(search, "Search", "Type, and only the notes with those words are listed (/).")
+        Hints.mark(listScroll, "Notes", "This space's notes. A click opens one beside the list.")
+        Hints.mark(title, "Title", "The note's title.")
     }
 
     required init?(coder: NSCoder) { fatalError() }
