@@ -43,14 +43,21 @@ enum Fonts {
         return f
     }
 
+    /// the side buttons' lettering: their size is the buttons' own (Scale.buttons), not the words'
+    static func side(_ size: CGFloat) -> NSFont {
+        font(noto, "noto", size, fallback: .systemFont(ofSize: size, weight: .light))
+    }
+
     /// the buttons' lettering
     static func buttons(_ size: CGFloat) -> NSFont {
-        font(noto, "noto", size, fallback: .systemFont(ofSize: size, weight: .light))
+        let size = size * Scale.text
+        return font(noto, "noto", size, fallback: .systemFont(ofSize: size, weight: .light))
     }
 
     /// the words
     static func words(_ size: CGFloat) -> NSFont {
-        font(mplus, "mplus", size, fallback: .systemFont(ofSize: size))
+        let size = size * Scale.text
+        return font(mplus, "mplus", size, fallback: .systemFont(ofSize: size))
     }
 }
 
