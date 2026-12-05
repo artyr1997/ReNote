@@ -199,12 +199,13 @@ final class EditPage: Page {
         let block: NSRect
         let arrowSize: CGFloat
         if wide {
-            // the page at most 1280 wide, in the middle
-            let pageW = min(W, 1280), pageX = (W - pageW) / 2
-            let x = pageX + Spacing.inner(pageW)
-            block = NSRect(x: x, y: 0, width: max(0, pageW - 2 * Spacing.inner(pageW)), height: H)
-            title.frame = NSRect(x: block.minX + 40, y: 30, width: block.width - 80, height: 32)
-            bodyScroll.frame = NSRect(x: block.minX + 40, y: 78, width: block.width - 80, height: max(0, H - 78 - 86))
+            // between the side buttons' lines (fn and the arrows move them): the title on the title's line, the
+            // text from what is shown's top to its foot
+            let area = Spacing.content(W, H)
+            block = NSRect(x: area.minX, y: 0, width: area.width, height: H)
+            title.frame = NSRect(x: block.minX + 40, y: Spacing.titleLine(H) - 16, width: block.width - 80, height: 32)
+            let top = Arrange.bandsTraded ? Spacing.innerTop(H) : max(area.minY, title.frame.maxY + 16)
+            bodyScroll.frame = NSRect(x: block.minX, y: top, width: block.width, height: max(0, area.maxY - top))
             arrowSize = 32
         } else {
             block = NSRect(x: 24, y: 0, width: max(0, W - 48), height: H)
@@ -214,7 +215,8 @@ final class EditPage: Page {
         }
         let arrowW = arrowSize * 0.6 + 16, rowH = arrowSize + 16
         let selectorW = arrowW * 2 + 48 + 16
-        selector.frame = NSRect(x: block.midX - selectorW / 2, y: H - (wide ? 30 : 6) - rowH, width: selectorW, height: rowH)
+        // on the line at the foot (the title's and the foot's traded: at the top)
+        selector.frame = NSRect(x: block.midX - selectorW / 2, y: wide ? Spacing.footLine(H) - rowH / 2 : H - 6 - rowH, width: selectorW, height: rowH)
         prev.font = Fonts.buttons(arrowSize)
         next.font = Fonts.buttons(arrowSize)
         prev.frame = NSRect(x: 0, y: 0, width: arrowW, height: rowH)

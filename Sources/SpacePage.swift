@@ -251,14 +251,21 @@ final class SpacePage: Page {
         compactTitle.isHidden = wide
 
         if wide {
-            let x = W * 0.28125 - 181.5
-            let top = Spacing.innerTop(H)
-            shape.frame = NSRect(x: x, y: top, width: 398, height: 320)
+            // within what is shown, between the side buttons' lines (as far from them as they are from the
+            // edges, fn and the arrows): the figure, the search and the list on the left half, the note on the right
+            let area = Spacing.content(W, H)
+            let gap: CGFloat = 24
+            let half = max(0, (area.width - gap * 2) / 2)
+            let w = min(398, half)
+            let k = w / 398
+            let x = area.minX + (half - w) / 2
+            let top = area.minY
+            shape.frame = NSRect(x: x, y: top, width: w, height: 320 * k)
             search.alignment = .center
-            let left = NSRect(x: x, y: top + 264 + 24, width: 398, height: max(0, H - top * 2 - 264 - 24))
+            let left = NSRect(x: x, y: top + 264 * k + 24, width: w, height: max(0, area.maxY - top - 264 * k - 24))
             search.frame = NSRect(x: left.minX, y: left.minY, width: left.width, height: 32)
-            listScroll.frame = NSRect(x: left.minX + 112, y: left.minY + 32 + 32, width: left.width - 112, height: max(0, left.height - 64))
-            let right = NSRect(x: W * 0.5, y: top, width: W * 0.21875 + 181.5, height: max(0, H - top * 2))
+            listScroll.frame = NSRect(x: left.minX + 112 * k, y: left.minY + 32 + 32, width: left.width - 112 * k, height: max(0, left.height - 64))
+            let right = NSRect(x: area.midX + gap - 24, y: top, width: max(0, area.maxX - area.midX - gap + 48), height: area.height)
             title.frame = NSRect(x: right.minX + 24, y: right.minY, width: right.width - 48, height: 32)
             bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 56, width: right.width - 48, height: max(0, right.height - 56))
         } else {
