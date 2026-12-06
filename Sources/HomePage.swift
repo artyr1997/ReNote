@@ -47,8 +47,6 @@ final class HomePage: Page {
         search.toolTip = "Search all notes (/)"
         search.onChange = { [weak self] in self?.find() }
         addSubview(search)
-        Hints.mark(search, "Search", "Type to find any note, in every space (/).")
-        for tile in tiles { Hints.mark(tile) { Hint(name: tile.name, words: "A space. A click opens it; or its letter, \(tile.name.prefix(1)).") } }
         results.isHidden = true
         results.open = { [weak self] i in self?.open(i) }
         results.hover = { [weak self] i in self?.chosen = i }
