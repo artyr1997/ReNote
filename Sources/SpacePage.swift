@@ -48,7 +48,11 @@ final class SpacePage: Page {
         search.onChange = { [weak self] in self?.refreshList() }
         addSubview(search)
         listScroll.documentView = list
-        list.pick = { [weak self] id in self?.select(id) }
+        list.pick = { [weak self] id in
+            guard let self else { return }
+            // a narrow window has the list alone: the note opens on its own page
+            if self.narrow { self.flush(); self.host?.go(.note(id)) } else { self.select(id) }
+        }
         addSubview(listScroll)
 
         title.placeholder = "Title"
@@ -219,7 +223,7 @@ final class SpacePage: Page {
             case 125: selectRelative(1); return true
             case 126: selectRelative(-1); return true
             case 36, 76:
-                if active != nil { body.focusAtEnd() }
+                if let id = active { if narrow { flush(); host?.go(.note(id)) } else { body.focusAtEnd() } }
                 return true
             default: return false
             }
@@ -227,7 +231,9 @@ final class SpacePage: Page {
         if typing || !mods.isEmpty { return false }
         switch e.keyCode {
         case 45: if let space { host?.go(.new(space.element)) }                             // N
-        case 14, 36, 76: if active != nil { body.focusAtEnd() } else { return false }      // E / Enter
+        case 14, 36, 76:                                                                    // E / Enter
+            guard let id = active else { return false }
+            if narrow { flush(); host?.go(.note(id)) } else { body.focusAtEnd() }
         case 44: search.focus()                                                             // /
         case 125: selectRelative(1)
         case 126: selectRelative(-1)
@@ -270,6 +276,14 @@ final class SpacePage: Page {
             let right = NSRect(x: 36 + W * 0.34 + 12, y: 48, width: max(0, W - (36 + W * 0.34 + 12) - 24), height: max(0, H - 48 - 44))
             title.frame = NSRect(x: right.minX + 24, y: right.minY, width: right.width - 48, height: 28)
             bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 40, width: right.width - 48, height: max(0, right.height - 40))
+        }
+        // narrow: the list alone, the whole width
+        title.isHidden = narrow
+        bodyScroll.isHidden = narrow
+        if narrow {
+            let left = NSRect(x: 36, y: 48, width: max(0, W - 36 - 24), height: max(0, H - 48 - 44))
+            search.frame = NSRect(x: left.minX + 8, y: left.minY, width: left.width - 8, height: 32)
+            listScroll.frame = NSRect(x: left.minX, y: left.minY + 32 + 16, width: left.width, height: max(0, left.height - 48))
         }
         // the sides traded (Arrange): the list on the right, the note on the left, each side moved as one
         // (what is in it stands as it did, the list under the figure as before)

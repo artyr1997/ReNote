@@ -32,6 +32,8 @@ class Page: Flipped {
     var wide: Bool { host?.wide ?? true }
     var W: CGFloat { bounds.width }
     var H: CGFloat { bounds.height }
+    /// a narrow window, taller than wide: one thing above another
+    var narrow: Bool { !wide && (W < 560 || W < H * 0.75) }
 
     /// whether something is being typed in (a line or a note's text)
     var typing: Bool { window?.firstResponder is NSTextView }

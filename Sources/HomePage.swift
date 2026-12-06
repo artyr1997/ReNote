@@ -74,15 +74,29 @@ final class HomePage: Page {
         // the spaces between the side buttons, in the middle
         let side = wide ? Spacing.inner(W) : 24
         let area = NSRect(x: side, y: 64, width: max(0, W - 2 * side), height: max(0, H - 64 - 44))
-        let s = wide ? min(0.13 * W, 0.3 * H) : min(0.17 * W, 0.34 * H)
-        let gap = 0.04 * W
-        let tileW = max(s, 60), tileH = s + 12 + 18
-        let total = CGFloat(tiles.count) * tileW + CGFloat(tiles.count - 1) * gap
-        var x = area.midX - total / 2
-        for tile in tiles {
-            tile.frame = NSRect(x: x, y: area.midY - tileH / 2, width: tileW, height: tileH).integral
-            tile.mark = s
-            x += tileW + gap
+        let n = CGFloat(tiles.count)
+        if narrow {
+            // one above another, down the middle
+            let gap = 0.04 * H
+            let s = max(min(0.3 * W, (area.height - (n - 1) * gap) / n - 30), 40)
+            let tileW = max(s, 60), tileH = s + 12 + 18
+            var y = area.midY - (n * tileH + (n - 1) * gap) / 2
+            for tile in tiles {
+                tile.frame = NSRect(x: area.midX - tileW / 2, y: y, width: tileW, height: tileH).integral
+                tile.mark = s
+                y += tileH + gap
+            }
+        } else {
+            let s = wide ? min(0.13 * W, 0.3 * H) : min(0.17 * W, 0.34 * H)
+            let gap = 0.04 * W
+            let tileW = max(s, 60), tileH = s + 12 + 18
+            let total = n * tileW + (n - 1) * gap
+            var x = area.midX - total / 2
+            for tile in tiles {
+                tile.frame = NSRect(x: x, y: area.midY - tileH / 2, width: tileW, height: tileH).integral
+                tile.mark = s
+                x += tileW + gap
+            }
         }
 
         let top: CGFloat = wide ? 30 : 14
