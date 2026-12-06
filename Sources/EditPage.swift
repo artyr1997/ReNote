@@ -27,6 +27,9 @@ final class EditPage: Page {
 
     private var spaces: [Space] { Store.shared.spaces }
     private var space: Space? { spaces.indices.contains(spaceIndex) ? spaces[spaceIndex] : spaces.first }
+    /// the note written in (Monolith: the list beside follows it)
+    var shownNote: Int64? { noteId }
+    var shownSpace: String? { space?.element }
 
     init(note id: Int64) {
         isNew = false
@@ -139,12 +142,17 @@ final class EditPage: Page {
         let t = String(title.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(TITLE_MAX))
         let b = body.value.trimmingCharacters(in: .whitespacesAndNewlines)
         let time = now()
+        let fresh = noteId == nil
         if let id = noteId {
             Store.shared.update(id, space: space.id, title: t, body: b, updatedAt: time)
         } else if isNew {
             if !force && t.isEmpty && b.isEmpty { return }
             noteId = Store.shared.add(space: space.id, title: t, body: b, createdAt: time, updatedAt: time)
         }
+        guard let id = noteId else { return }
+        NotificationCenter.default.post(name: .noteWritten, object: id, userInfo: ["space": space.element])
+        // a new note, just made: the list beside it (Monolith) shows it
+        if fresh, let host { Ties.went(host) }
     }
 
     /// ⌘S: saved, then the space's page

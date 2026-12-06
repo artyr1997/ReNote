@@ -30,6 +30,7 @@
 - **Highlights**: A passage marked with ⌘B.
 - **Search**: Through every note, in every space.
 - **Private**: The notes stay on this Mac, nowhere else.
+- **Monolith**: with re: desk's Monolith (⌃⌥-), two ReNote windows side by side become one: the note's space's list beside the note; a note picked in the list opens beside it, and the list follows the note as it is written or moved.
 
 ## Part of re: space
 

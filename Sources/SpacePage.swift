@@ -23,6 +23,20 @@ final class SpacePage: Page {
 
     private var saving: DispatchWorkItem?
 
+    /// its space, the note chosen (Monolith: the note beside it)
+    var element: String? { space?.element }
+    var chosen: Int64? { active }
+    /// the list alone: a narrow window, or the list beside a note (Monolith)
+    private var listOnly: Bool { narrow || Ties.role(of: host) == .list }
+
+    /// Monolith: the note beside it written or opened there: chosen here too, the list as it is now
+    func follow(_ id: Int64) {
+        flush()
+        reload()
+        if let n = notes.first(where: { $0.id == id }) { show(n) } else { refreshList() }
+        list.reveal(id)
+    }
+
     init(element: String, note: Int64?) {
         space = Store.shared.space(element)
         shape = BigShape(element: element, name: space?.english.uppercased() ?? "")
@@ -50,8 +64,8 @@ final class SpacePage: Page {
         listScroll.documentView = list
         list.pick = { [weak self] id in
             guard let self else { return }
-            // a narrow window has the list alone: the note opens on its own page
-            if self.narrow { self.flush(); self.host?.go(.note(id)) } else { self.select(id) }
+            // beside a note (Monolith): it opens there; a narrow window has the list alone: on its own page
+            if Ties.role(of: self.host) == .list { self.select(id) } else if self.narrow { self.flush(); self.host?.go(.note(id)) } else { self.select(id) }
         }
         addSubview(listScroll)
 
@@ -102,7 +116,7 @@ final class SpacePage: Page {
         }
         list.active = active
         list.empty = notes.isEmpty || filtered.isEmpty
-        full.isHidden = active == nil || !wide
+        full.isHidden = active == nil || !wide || host?.joined == true
         needsLayout = true
     }
 
@@ -119,6 +133,7 @@ final class SpacePage: Page {
         guard id != active, let note = notes.first(where: { $0.id == id }) else { return }
         flush()
         show(notes.first { $0.id == note.id } ?? note)
+        Ties.picked(host, id)
     }
 
     /// written shortly after a change
@@ -252,9 +267,9 @@ final class SpacePage: Page {
         place(home, .topLeft)
         place(nova, .topRight)
         place(full, .bottomRight)
-        full.isHidden = active == nil || !wide
-        shape.isHidden = !wide
-        compactTitle.isHidden = wide
+        full.isHidden = active == nil || !wide || host?.joined == true
+        shape.isHidden = !wide || listOnly
+        compactTitle.isHidden = wide && !listOnly
 
         if wide {
             let x = W * 0.28125 - 181.5
@@ -278,10 +293,12 @@ final class SpacePage: Page {
             bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 40, width: right.width - 48, height: max(0, right.height - 40))
         }
         // narrow: the list alone, the whole width
-        title.isHidden = narrow
-        bodyScroll.isHidden = narrow
-        if narrow {
-            let left = NSRect(x: 36, y: 48, width: max(0, W - 36 - 24), height: max(0, H - 48 - 44))
+        title.isHidden = listOnly
+        bodyScroll.isHidden = listOnly
+        if listOnly {
+            compactTitle.frame = NSRect(x: 0, y: 16, width: W, height: 18)
+            let w = min(W - 60, 520)
+            let left = NSRect(x: (W - w) / 2, y: 48, width: max(0, w), height: max(0, H - 48 - 44))
             search.frame = NSRect(x: left.minX + 8, y: left.minY, width: left.width - 8, height: 32)
             listScroll.frame = NSRect(x: left.minX, y: left.minY + 32 + 16, width: left.width, height: max(0, left.height - 48))
         }
