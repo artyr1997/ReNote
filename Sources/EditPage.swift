@@ -1,8 +1,7 @@
 import AppKit
 
 // A note on the whole page (FULL), or a new one (NOVA): its title on top, the text under it, written in at
-// once. In full nothing else (Esc back, ⌘D a drawing, ⌥← → another space); a new one has under it the space
-// it goes in, < and > to move it, BACK top left, NOVA top right, DRAW bottom right, INFO bottom left.
+// once, and nothing else: Esc back, ⌘D a drawing where the caret is, ⌥← → another space.
 
 final class EditPage: Page {
     /// the note written in: nil for a new one until something is typed
@@ -191,14 +190,14 @@ final class EditPage: Page {
 
     // ── laid out ──
 
-    override var bare: Bool { !isNew }
+    override var bare: Bool { true }
 
     override func layout() {
         super.layout()
         place(back, .topLeft)
         place(nova, .topRight)
         place(drawButton, .bottomRight)
-        // a note in full: its title and text alone (Esc back, ⌘D draws, ⌥← → its space)
+        // its title and text alone (Esc back, ⌘D draws, ⌥← → its space)
         if bare { [back, nova, drawButton].forEach { $0.isHidden = true } }
         selector.isHidden = bare
 
