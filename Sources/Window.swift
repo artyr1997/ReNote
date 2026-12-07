@@ -39,6 +39,8 @@ class Page: Flipped {
     var typing: Bool { window?.firstResponder is NSTextView }
 
     func place(_ b: SideButton, _ c: Corner) { host?.place(b, c, in: self) }
+    /// the text alone: no side buttons round it (a note in full)
+    var bare: Bool { false }
 }
 
 // ── the window ──
@@ -220,7 +222,7 @@ final class Host: Flipped {
     }
 
     private func layoutCorners() {
-        if let page { place(info, .bottomLeft, in: self); _ = page }
+        if let page { place(info, .bottomLeft, in: self); if page.bare { info.isHidden = true } }
         strip.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 28)
         marks.frame = NSRect(x: 14, y: 14, width: 13, height: 40)
     }
