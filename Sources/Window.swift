@@ -91,7 +91,6 @@ final class NoteWindow: NSWindow {
 
     /// a window asked to close fades out first, then goes (ReDesk draws the closing under it)
     override func close() {
-        Monolith.forget(self)
         host.page?.leave()
         if closing || !isVisible || alphaValue < 0.01 { return super.close() }
         closing = true
@@ -163,17 +162,6 @@ final class Host: Flipped {
     var focused = true
 
     var pinned = false { didSet { marks.pinned = pinned } }
-    /// joined to another window (Monolith): one page of the two, no side buttons
-    var joined = false {
-        didSet {
-            guard joined != oldValue else { return }
-            page?.needsLayout = true
-            needsLayout = true
-        }
-    }
-    /// the note written in here, its space (a note's page)
-    var shownNote: Int64? { (page as? EditPage)?.shownNote }
-    var shownSpace: String? { (page as? EditPage)?.shownSpace }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -216,7 +204,6 @@ final class Host: Flipped {
         }
         next.appear()
         layoutCorners()
-        Ties.went(self)
     }
 
     /// to the page before this one (home when there is none)
@@ -241,7 +228,7 @@ final class Host: Flipped {
     /// a side button in its corner, as in every Re app (gone in a small window: the keys only)
     func place(_ b: SideButton, _ c: Corner, in view: NSView) {
         let W = view.bounds.width, H = view.bounds.height
-        b.isHidden = !wide || joined
+        b.isHidden = !wide
         b.top = c == .topLeft || c == .topRight
         let h = b.intrinsicContentSize.height
         let left = c == .topLeft || c == .bottomLeft
@@ -557,7 +544,6 @@ enum Desk {
                 if near(f.minX, number("x")) && near(top - f.maxY, number("y")) && near(f.width, number("w")) && near(f.height, number("h")) {
                     w.host.pinned = number("pinned") == 1
                     w.root.shared = number("shared") == 1
-                    Monolith.told(w, info, among: windows)
                 }
             }
         }
