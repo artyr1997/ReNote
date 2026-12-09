@@ -23,6 +23,9 @@ final class EditPage: Page {
     private let mark = ShapeView("water")
 
     private var saving: DispatchWorkItem?
+    /// the favourite notes (left) and the note's parts (right), on the side buttons' columns
+    private let favs = FavouritesColumn()
+    private let parts = PartsColumn()
 
     private var spaces: [Space] { Store.shared.spaces }
     private var space: Space? { spaces.indices.contains(spaceIndex) ? spaces[spaceIndex] : spaces.first }
@@ -86,6 +89,26 @@ final class EditPage: Page {
         addSubview(selector)
         Hints.mark(selector, "Space", "The note's space. < and > move it to another.")
         [back, nova, drawButton].forEach(addSubview)
+        addSubview(favs)
+        addSubview(parts)
+        parts.text = body
+        favs.current = noteId
+        favs.open = { [weak self] note in
+            guard let self, note.id != self.noteId else { return }
+            self.flush()
+            self.host?.go(.note(note.id))
+        }
+        Hints.mark(favs, "Favourites", "A dash for each favourite note, the one open longer. A click opens it; ⌘K makes this one a favourite, or not.")
+        Hints.mark(parts, "Parts", "A dash for each paragraph of the note, the one in sight longer. A click goes there.")
+    }
+
+    /// ⌘K: this note a favourite, or not (a new one kept first)
+    private func toggleFavourite() {
+        flush()
+        if noteId == nil { persist(force: true) }
+        guard let id = noteId else { return }
+        Favourites.toggle(id)
+        favs.current = id
     }
 
     override func appear() {
@@ -140,6 +163,7 @@ final class EditPage: Page {
         let time = now()
         if let id = noteId {
             Store.shared.update(id, space: space.id, title: t, body: b, updatedAt: time)
+            if Favourites.contains(id) { favs.reload() }
         } else if isNew {
             if !force && t.isEmpty && b.isEmpty { return }
             noteId = Store.shared.add(space: space.id, title: t, body: b, createdAt: time, updatedAt: time)
@@ -182,6 +206,7 @@ final class EditPage: Page {
     override func key(_ e: NSEvent) -> Bool {
         let mods = e.modifierFlags.intersection([.command, .control, .option, .shift])
         if mods == .command && e.keyCode == 1 { save(); return true }   // ⌘S
+        if mods == .command && e.keyCode == 40 { toggleFavourite(); return true } // ⌘K
         if e.keyCode == 53 { goBack(); return true }                     // Esc
         if mods == .option && e.keyCode == 123 { step(-1); return true } // ⌥←
         if mods == .option && e.keyCode == 124 { step(1); return true }  // ⌥→
@@ -225,5 +250,8 @@ final class EditPage: Page {
         prev.frame = NSRect(x: 0, y: 0, width: arrowW, height: rowH)
         next.frame = NSRect(x: selectorW - arrowW, y: 0, width: arrowW, height: rowH)
         mark.frame = NSRect(x: (selectorW - 20) / 2, y: (rowH - 20) / 2, width: 20, height: 20)
+        placeWidgets(favs, parts, W, H)
+        favs.shown = wide
+        parts.shown = wide
     }
 }

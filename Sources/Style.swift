@@ -100,6 +100,7 @@ final class Lang {
         "Switch space (new / full note)": "スペースを切り替え（新規 / 全文で）",
         "Delete note": "ノートを削除",
         "Draw": "お絵描き",
+        "Favourite note": "お気に入りにする",
     ]
 
     // The language turning, as on a departures board: each letter runs through others (Latin and katakana)

@@ -22,6 +22,9 @@ final class SpacePage: Page {
     private let body: NoteText
 
     private var saving: DispatchWorkItem?
+    /// the favourite notes (left) and the note's parts (right), on the side buttons' columns
+    private let favs = FavouritesColumn()
+    private let parts = PartsColumn()
 
     init(element: String, note: Int64?) {
         space = Store.shared.space(element)
@@ -68,6 +71,20 @@ final class SpacePage: Page {
         body.onChange = { [weak self] in self?.changed() }
         addSubview(bodyScroll)
         [home, nova, full].forEach(addSubview)
+        addSubview(favs)
+        addSubview(parts)
+        parts.text = body
+        favs.open = { [weak self] note in
+            guard let self else { return }
+            if note.spaceId == self.space?.id {
+                if self.narrow { self.flush(); self.host?.go(.note(note.id)) } else { self.select(note.id); self.list.reveal(note.id) }
+            } else if let other = Store.shared.space(id: note.spaceId) {
+                self.flush()
+                self.host?.go(.space(other.element, note.id))
+            }
+        }
+        Hints.mark(favs, "Favourites", "A dash for each favourite note, the one open longer. A click opens it; ⌘K makes the note a favourite, or not.")
+        Hints.mark(parts, "Parts", "A dash for each paragraph of the note, the one in sight longer. A click goes there.")
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -110,6 +127,7 @@ final class SpacePage: Page {
 
     private func show(_ note: Note) {
         active = note.id
+        favs.current = note.id
         title.stringValue = note.title
         body.load(note.body)
         refreshList()
@@ -151,6 +169,7 @@ final class SpacePage: Page {
             notes[i].updatedAt = time
         }
         Store.shared.update(id, title: t, body: b, updatedAt: time)
+        if Favourites.contains(id) { favs.reload() }
     }
 
     /// ⌘S: saved, the list in order again
@@ -212,6 +231,10 @@ final class SpacePage: Page {
     override func key(_ e: NSEvent) -> Bool {
         let mods = e.modifierFlags.intersection([.command, .control, .option, .shift])
         if mods == .command && e.keyCode == 1 { saveNow(); return true }            // ⌘S
+        if mods == .command && e.keyCode == 40 {                                           // ⌘K
+            if let id = active { flush(); Favourites.toggle(id) }
+            return true
+        }
         if e.keyCode == 53 { host?.go(.home); return true }                               // Esc
         if mods == .command && e.keyCode == 3 {                                            // ⌘F
             if body.editing, let id = active { host?.go(.note(id)) } else { search.focus() }
@@ -298,6 +321,9 @@ final class SpacePage: Page {
         }
         list.frame.size.width = listScroll.contentSize.width
         list.layoutRows()
+        placeWidgets(favs, parts, W, H)
+        favs.shown = wide && !narrow
+        parts.shown = wide && !narrow && active != nil
     }
 }
 
