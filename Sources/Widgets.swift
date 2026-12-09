@@ -30,44 +30,70 @@ enum Favourites {
     static func notes() -> [Note] { ids.compactMap { Store.shared.note($0) } }
 }
 
-/// A column of dashes, the one marked long and strong, each easing to its length; a click picks one.
+/// A column of dashes, the one marked long and strong, each easing to its length; a click picks one. Many:
+/// at most half the column is shown, the dashes beyond it fading out at its ends as a text's lines do, the
+/// shown part gliding to keep the one marked in its middle (the wheel moves it too).
 class DashColumn: Flipped, HintShaped {
     /// the dashes' words, for the pointer
     var words: [String] = [] { didSet { relaid() } }
-    var marked: Int? { didSet { if marked != oldValue { ease() } } }
+    var marked: Int? { didSet { if marked != oldValue { follow = true; ease() } } }
     var pick: ((Int) -> Void)?
     private var hover: Int? { didSet { if hover != oldValue { ease() } } }
     private var widths: [CGFloat] = []
     private var easing: Timer?
-    private static let most: CGFloat = 16
+    private static let step: CGFloat = 16
+    private static let fade: CGFloat = 28
+    /// how far down the dashes the shown part is, and whether it keeps to the one marked
+    private var offset: CGFloat = 0
+    private var follow = true
 
     private var count: Int { words.count }
-    private var step: CGFloat { count == 0 ? Self.most : min(Self.most, bounds.height / CGFloat(count)) }
-    private var top: CGFloat { max(0, (bounds.height - CGFloat(count) * step) / 2) }
-    private func rect(_ i: Int) -> NSRect { NSRect(x: bounds.midX - 22, y: top + CGFloat(i) * step, width: 44, height: step) }
+    private var full: CGFloat { CGFloat(count) * Self.step }
+    /// the part shown: all of them, or half the column
+    private var shownPart: NSRect {
+        let h = min(full, bounds.height * 0.5)
+        return NSRect(x: 0, y: (bounds.height - h) / 2, width: bounds.width, height: h)
+    }
+    private var most: CGFloat { max(0, full - shownPart.height) }
+    private var goal: CGFloat {
+        guard follow, let m = marked else { return min(max(0, offset), most) }
+        return min(max(0, CGFloat(m) * Self.step + Self.step / 2 - shownPart.height / 2), most)
+    }
+    private func rect(_ i: Int) -> NSRect {
+        NSRect(x: bounds.midX - 22, y: shownPart.minY + CGFloat(i) * Self.step - offset, width: 44, height: Self.step)
+    }
     private func target(_ i: Int) -> CGFloat { i == marked ? 20 : hover == i ? 14 : 10 }
 
     var hintRect: NSRect {
         guard count > 0 else { return .zero }
-        return NSRect(x: bounds.midX - 14, y: top, width: 28, height: CGFloat(count) * step)
+        return NSRect(x: bounds.midX - 14, y: shownPart.minY, width: 28, height: shownPart.height)
     }
 
     override func layout() {
         super.layout()
+        offset = goal
         relaid()
     }
 
     private func relaid() {
         if widths.count != count { widths = (0..<count).map(target) }
+        offset = min(offset, most)
+        tips()
+        ease()
+    }
+
+    private func tips() {
         removeAllToolTips()
-        for i in 0..<count { addToolTip(rect(i), owner: words[i] as NSString, userData: nil) }
+        for i in 0..<count where shownPart.contains(NSPoint(x: bounds.midX, y: rect(i).midY)) {
+            addToolTip(rect(i).intersection(shownPart), owner: words[i] as NSString, userData: nil)
+        }
         window?.invalidateCursorRects(for: self)
         needsDisplay = true
     }
 
-    /// the dashes ease to their lengths
+    /// the dashes ease to their lengths, the shown part to the one marked
     private func ease() {
-        if widths.count != count { widths = (0..<count).map(target); needsDisplay = true; return }
+        if widths.count != count { widths = (0..<count).map(target) }
         guard easing == nil else { return }
         let t = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
@@ -76,27 +102,44 @@ class DashColumn: Flipped, HintShaped {
                 let goal = self.target(i), d = goal - self.widths[i]
                 if abs(d) < 0.3 { self.widths[i] = goal } else { self.widths[i] += d * 0.18; done = false }
             }
+            let d = self.goal - self.offset
+            if abs(d) < 0.3 { if self.offset != self.goal { self.offset = self.goal; self.tips() } } else { self.offset += d * 0.15; done = false }
             self.needsDisplay = true
-            if done { timer.invalidate(); self.easing = nil }
+            if done { timer.invalidate(); self.easing = nil; self.tips() }
         }
         RunLoop.main.add(t, forMode: .common)
         easing = t
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let h: CGFloat = step < 6 ? 1 : 2
+        let w0 = shownPart
         for i in 0..<count {
-            let y = top + CGFloat(i) * step + step / 2
+            let y = rect(i).midY
+            guard y > w0.minY - 1, y < w0.maxY + 1 else { continue }
+            // fading out towards the ends of the part shown, where there are more beyond
+            var k: CGFloat = 1
+            if offset > 0.5 { k = min(k, (y - w0.minY) / Self.fade) }
+            if offset < most - 0.5 { k = min(k, (w0.maxY - y) / Self.fade) }
+            k = max(0, min(1, k))
             let w = i < widths.count ? widths[i] : target(i)
-            let alpha: CGFloat = i == marked ? 0.5 : hover == i ? 0.4 : 0.25
+            let alpha: CGFloat = (i == marked ? 0.5 : hover == i ? 0.4 : 0.25) * k
             NSColor(white: 1, alpha: alpha).setFill()
-            NSBezierPath(roundedRect: NSRect(x: bounds.midX - w / 2, y: y - h / 2, width: w, height: h), xRadius: h / 2, yRadius: h / 2).fill()
+            NSBezierPath(roundedRect: NSRect(x: bounds.midX - w / 2, y: y - 1, width: w, height: 2), xRadius: 1, yRadius: 1).fill()
         }
     }
 
     private func index(_ e: NSEvent) -> Int? {
         let p = convert(e.locationInWindow, from: nil)
+        guard shownPart.contains(p) else { return nil }
         return (0..<count).first { rect($0).contains(p) }
+    }
+
+    /// the wheel over it moves the part shown (till another is marked)
+    override func scrollWheel(with event: NSEvent) {
+        guard most > 0 else { return super.scrollWheel(with: event) }
+        follow = false
+        offset = min(max(0, offset - event.scrollingDeltaY), most)
+        tips()
     }
 
     override func updateTrackingAreas() {
@@ -105,7 +148,12 @@ class DashColumn: Flipped, HintShaped {
     }
     override func mouseMoved(with event: NSEvent) { hover = index(event) }
     override func mouseExited(with event: NSEvent) { hover = nil }
-    override func resetCursorRects() { for i in 0..<count { addCursorRect(rect(i), cursor: .pointingHand) } }
+    override func resetCursorRects() {
+        for i in 0..<count {
+            let r = rect(i).intersection(shownPart)
+            if !r.isEmpty { addCursorRect(r, cursor: .pointingHand) }
+        }
+    }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) { if let i = index(event) { pick?(i) } }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
