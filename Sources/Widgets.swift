@@ -69,8 +69,12 @@ class DashColumn: Flipped, HintShaped {
         return NSRect(x: bounds.midX - 14, y: shownPart.minY, width: 28, height: shownPart.height)
     }
 
+    private var laidSize = NSSize.zero
     override func layout() {
         super.layout()
+        // only when its own size changed (the window gliding lays it out at every step)
+        guard bounds.size != laidSize else { return }
+        laidSize = bounds.size
         offset = goal
         relaid()
     }
@@ -185,9 +189,15 @@ final class PartsColumn: DashColumn {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    @objc private func edited() {
-        // once the text is laid out again
-        DispatchQueue.main.async { [weak self] in self?.refresh() }
+    @objc private func edited() { refreshSoon() }
+
+    /// read anew a moment after the last change (typing, the window resized), once
+    private var soon: DispatchWorkItem?
+    func refreshSoon() {
+        soon?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.refresh() }
+        soon = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
     /// the parts read anew
@@ -310,6 +320,7 @@ func placeWidgets(_ favourites: NSView, _ parts: NSView, _ W: CGFloat, _ H: CGFl
     let h = max(0, H - 2 * colTop)
     favourites.frame = Spacing.side(NSRect(x: Spacing.column(W) - 29, y: colTop, width: 58, height: h), W)
     parts.frame = Spacing.side(NSRect(x: W - Spacing.column(W) - 29, y: colTop, width: 58, height: h), W)
-    // the note laid out anew with the window: where its parts stand, read again once it is
-    if let parts = parts as? PartsColumn { DispatchQueue.main.async { [weak parts] in parts?.refresh() } }
+    // the note laid out anew with the window: where its parts stand, read again once the window stands still
+    // (not at each step of its gliding: the app must answer the tiling at once)
+    (parts as? PartsColumn)?.refreshSoon()
 }
