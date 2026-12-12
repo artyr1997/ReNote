@@ -77,6 +77,7 @@ final class NoteWindow: NSWindow {
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, !Words.renaming, Scale.key(event) { return }
+        if event.type == .keyDown, !Words.renaming, FavouritesColumn.key(event, in: self) { return }
         if event.type == .keyDown, !Words.renaming, host.key(event) { return }
         super.sendEvent(event)
     }

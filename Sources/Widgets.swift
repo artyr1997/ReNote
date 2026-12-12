@@ -28,6 +28,16 @@ enum Favourites {
 
     /// those still there, with their titles
     static func notes() -> [Note] { ids.compactMap { Store.shared.note($0) } }
+
+    /// a favourite traded with the one shown above (-1) or below (1) it
+    static func move(_ id: Int64, _ d: Int) {
+        var all = ids
+        let shown = notes().map(\.id)
+        guard let at = shown.firstIndex(of: id), shown.indices.contains(at + d),
+              let a = all.firstIndex(of: id), let b = all.firstIndex(of: shown[at + d]) else { return }
+        all.swapAt(a, b)
+        ids = all
+    }
 }
 
 /// A column of dashes, the one marked long and strong, each easing to its length; a click picks one. Many:
@@ -312,6 +322,20 @@ final class FavouritesColumn: DashColumn {
     }
 
     private func mark() { marked = notes.firstIndex { $0.id == current } }
+
+    /// ⌘⇧↑ / ⌘⇧↓ in a window: the open note, if a favourite, up or down the column shown there
+    static func key(_ e: NSEvent, in window: NSWindow) -> Bool {
+        let mods = e.modifierFlags.intersection([.command, .control, .option, .shift])
+        guard mods == [.command, .shift], e.keyCode == 125 || e.keyCode == 126, let root = window.contentView else { return false }
+        func find(_ v: NSView) -> FavouritesColumn? {
+            if let c = v as? FavouritesColumn, !c.isHiddenOrHasHiddenAncestor, c.current != nil { return c }
+            for s in v.subviews { if let c = find(s) { return c } }
+            return nil
+        }
+        guard let column = find(root), let id = column.current, Favourites.contains(id) else { return false }
+        Favourites.move(id, e.keyCode == 126 ? -1 : 1)
+        return true
+    }
 }
 
 /// where the two stand: on the side buttons' columns, between their top and bottom buttons
