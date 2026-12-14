@@ -124,8 +124,6 @@ enum Fade {
 /// the window's content: its glass, and the page on it
 final class Root: Flipped {
     let glass = NSVisualEffectView()
-    /// the grain on the glass (ReDesk's Settings › Noise)
-    let grain = NoiseView()
     let host: Host
 
     /// joined to others (Flush): ReDesk lays one glass under them all, the window drops its own
@@ -148,7 +146,6 @@ final class Root: Flipped {
         glass.appearance = NSAppearance(named: .darkAqua)
         glass.autoresizingMask = [.width, .height]
         addSubview(glass)
-        addSubview(grain)
         host.autoresizingMask = [.width, .height]
         addSubview(host)
     }
