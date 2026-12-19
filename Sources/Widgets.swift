@@ -173,6 +173,51 @@ class DashColumn: Flipped, HintShaped {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// A note's parts, as the right column has them: its paragraphs (lines with words after a blank one), or each
+/// line when it has fewer than two; each part's range, from its first word to the end of its last line.
+func noteParts(_ s: NSString) -> [NSRange] {
+    var lines: [(range: NSRange, blank: Bool)] = []
+    s.enumerateSubstrings(in: NSRange(location: 0, length: s.length), options: [.byParagraphs, .substringNotRequired]) { _, r, _, _ in
+        lines.append((r, s.substring(with: r).trimmingCharacters(in: .whitespaces).isEmpty))
+    }
+    var paragraphs: [NSRange] = []
+    var before = true
+    for l in lines {
+        if l.blank { before = true; continue }
+        if before { paragraphs.append(l.range) } else if let last = paragraphs.popLast() { paragraphs.append(NSUnionRange(last, l.range)) }
+        before = false
+    }
+    return paragraphs.count >= 2 ? paragraphs : lines.filter { !$0.blank }.map(\.range)
+}
+
+extension NoteText {
+    /// ⌘⇧↑ / ⌘⇧↓: the part the cursor is in traded with the one above (-1) or below (1), what lies between
+    /// them kept, the cursor going with it; one undo. False at the end, or with fewer than two parts.
+    func movePart(_ d: Int) -> Bool {
+        guard let storage = textStorage else { return false }
+        let parts = noteParts(storage.string as NSString)
+        let caret = selectedRange()
+        guard parts.count >= 2, let i = parts.lastIndex(where: { $0.location <= caret.location }) ?? (parts.isEmpty ? nil : 0),
+              parts.indices.contains(i + d) else { return false }
+        let a = parts[min(i, i + d)], b = parts[max(i, i + d)]
+        let whole = NSRange(location: a.location, length: NSMaxRange(b) - a.location)
+        let between = NSRange(location: NSMaxRange(a), length: b.location - NSMaxRange(a))
+        let out = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: b))
+        out.append(storage.attributedSubstring(from: between))
+        out.append(storage.attributedSubstring(from: a))
+        guard shouldChangeText(in: whole, replacementString: out.string) else { return false }
+        storage.replaceCharacters(in: whole, with: out)
+        didChangeText()
+        // the cursor where its part went, as far into it as it was
+        let mine = parts[i]
+        let into = min(max(0, caret.location - mine.location), mine.length)
+        let at = d < 0 ? whole.location : whole.location + b.length + between.length
+        setSelectedRange(NSRange(location: at + into, length: min(caret.length, mine.length - into)))
+        scrollRangeToVisible(selectedRange())
+        return true
+    }
+}
+
 /// The note's parts down the right column: a dash for each paragraph (or line, when it has no paragraphs),
 /// the one in sight long; a click glides the note to it.
 final class PartsColumn: DashColumn {
@@ -323,10 +368,17 @@ final class FavouritesColumn: DashColumn {
 
     private func mark() { marked = notes.firstIndex { $0.id == current } }
 
-    /// ⌘⇧↑ / ⌘⇧↓ in a window: the open note, if a favourite, up or down the column shown there
+    /// ⌥⌘⇧↑ / ⌥⌘⇧↓ in a window: the open note, if a favourite, up or down the column shown there; ⌘⇧↑ / ⌘⇧↓:
+    /// the part (paragraph, or line) the cursor is in, up or down past its neighbour, as the right column has them
     static func key(_ e: NSEvent, in window: NSWindow) -> Bool {
         let mods = e.modifierFlags.intersection([.command, .control, .option, .shift])
-        guard mods == [.command, .shift], e.keyCode == 125 || e.keyCode == 126, let root = window.contentView else { return false }
+        guard e.keyCode == 125 || e.keyCode == 126, let root = window.contentView else { return false }
+        if mods == [.command, .shift] {
+            guard let text = window.firstResponder as? NoteText, text.isEditable else { return false }
+            if !text.movePart(e.keyCode == 126 ? -1 : 1) { NSSound.beep() }
+            return true
+        }
+        guard mods == [.command, .option, .shift] else { return false }
         func find(_ v: NSView) -> FavouritesColumn? {
             if let c = v as? FavouritesColumn, !c.isHiddenOrHasHiddenAncestor, c.current != nil { return c }
             for s in v.subviews { if let c = find(s) { return c } }

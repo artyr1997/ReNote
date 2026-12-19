@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "save": .init(1, "s"), "highlight": .init(11, "b"), "draw": .init(2, "d"),
             "undo": .init(6, "z"), "redo": .init(6, "z", [.command, .shift]), "redoY": .init(16, "y", .control),
             "moveUp": .init(126, "\u{F700}", [.command, .shift]), "moveDown": .init(125, "\u{F701}", [.command, .shift]),
+            "moveFavUp": .init(126, "\u{F700}", [.command, .option, .shift]),
+            "moveFavDown": .init(125, "\u{F701}", [.command, .option, .shift]),
         ])
         NSApp.appearance = NSAppearance(named: .darkAqua)
         NSApp.mainMenu = menu()
