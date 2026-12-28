@@ -1,10 +1,10 @@
 import AppKit
 
-// A space, the app's page, its notes as a browser's tabs (ReSurf's, ReTerm's): its shape with its name on the
-// left, its notes under it (a search over them on top), and the note chosen on the right, written in right
+// A space, the app's page, its notes as a browser's tabs (ReSurf's, ReTerm's): its name, underlined, on the
+// left, its notes under it; the search in the header, over every space's notes; and the note chosen on the right, written in right
 // there. FAVO top left (the note a favourite, ⇧⌘D), NOVA top right (a new note right here, ⌘T), FULL bottom
 // right (the note's text over the whole window, its title on top, its space at the foot; Esc back), INFO bottom left. Down the left column the
-// favourite notes, down the right the space's other notes, a dash each. ⌘H: the shape and the list away, the
+// favourite notes, down the right the space's other notes, a dash each. ⌘H: the name and the list away, the
 // note's title on the title's line, its space's name on the line at the foot.
 
 final class SpacePage: Page {
@@ -15,7 +15,7 @@ final class SpacePage: Page {
     private let favo = SideButton("FAVO") {}
     private let nova = SideButton("NOVA") {}
     private let full = SideButton("FULL", as: "FULL NOTE") {}
-    private let shape: BigShape
+    private let shape: SpaceWord
     /// ⌘H: the space's name, on the line at the foot
     private let footName: NSTextField
     private let search = Field(size: 18, align: .center)
@@ -34,7 +34,7 @@ final class SpacePage: Page {
 
     init(element: String, note: Int64?) {
         space = Store.shared.space(element)
-        shape = BigShape(element: element, name: space?.english.uppercased() ?? "")
+        shape = SpaceWord(space?.english.uppercased() ?? "")
         footName = label(space?.english.uppercased() ?? "", Fonts.buttons(12), NSColor(white: 1, alpha: 0.48), kern: 3.6, align: .center)
         (bodyScroll, body) = NoteText.make()
         super.init(frame: .zero)
@@ -52,9 +52,11 @@ final class SpacePage: Page {
         search.placeholder = "Search"
         search.toolTip = "Search (/)"
         search.onChange = { [weak self] in self?.refreshList() }
+        search.stringValue = Self.carried
+        Self.carried = ""
         addSubview(search)
         listScroll.documentView = list
-        list.pick = { [weak self] id in self?.select(id) }
+        list.pick = { [weak self] id in self?.pick(id) }
         addSubview(listScroll)
 
         title.placeholder = "Title"
@@ -101,7 +103,7 @@ final class SpacePage: Page {
         title.alphaValue = notes.isEmpty ? 0.3 : 1
     }
 
-    /// ⌘H: the shape and the list away, or back; kept
+    /// ⌘H: the name and the list away, or back; kept
     static var listHidden: Bool {
         get { UserDefaults.standard.bool(forKey: "notesListHidden") }
         set { UserDefaults.standard.set(newValue, forKey: "notesListHidden") }
@@ -164,10 +166,16 @@ final class SpacePage: Page {
         notes = Store.shared.notes(in: space.id)
     }
 
+    /// what is searched for, kept going to another space (a note found there opened)
+    private static var carried = ""
+
+    /// the space's notes; searched: what is found in every space's (this one's as written here)
     private var filtered: [Note] {
         let q = search.stringValue.lowercased()
         guard !q.trimmingCharacters(in: .whitespaces).isEmpty else { return notes }
-        return notes.filter { $0.title.lowercased().contains(q) || withoutDrawings($0.body).lowercased().contains(q) }
+        let here = Dictionary(uniqueKeysWithValues: notes.map { ($0.id, $0) })
+        return Store.shared.notes().map { here[$0.id] ?? $0 }
+            .filter { $0.title.lowercased().contains(q) || withoutDrawings($0.body).lowercased().contains(q) }
     }
 
     private func name(_ n: Note) -> String {
@@ -176,7 +184,11 @@ final class SpacePage: Page {
     }
 
     private func refreshList() {
-        list.rows = filtered.map { ($0.id, name($0)) }
+        // found in another space: its name after the title
+        list.rows = filtered.map { n in
+            guard n.spaceId != space?.id, let other = Store.shared.space(id: n.spaceId) else { return (n.id, name(n)) }
+            return (n.id, name(n) + "  · " + other.english)
+        }
         list.active = active
         list.empty = notes.isEmpty || filtered.isEmpty
         refreshOthers()
@@ -217,6 +229,16 @@ final class SpacePage: Page {
             flush()
             host?.go(.space(other.element, note.id))
         }
+    }
+
+    /// a note from the list (what the search found, perhaps in another space: the search goes along)
+    private func pick(_ id: Int64) {
+        if notes.contains(where: { $0.id == id }) { return select(id) }
+        guard let note = filtered.first(where: { $0.id == id }) else { return }
+        let searching = search.editing
+        Self.carried = search.stringValue
+        open(note)
+        if searching, let page = host?.page as? SpacePage { DispatchQueue.main.async { page.search.focus() } }
     }
 
     /// written shortly after a change
@@ -267,7 +289,7 @@ final class SpacePage: Page {
         guard !rows.isEmpty else { return }
         let i = rows.firstIndex { $0.id == active }
         let next = i.map { ($0 + delta + rows.count) % rows.count } ?? (delta > 0 ? 0 : rows.count - 1)
-        select(rows[next].id)
+        pick(rows[next].id)
     }
 
     /// ⇧↑ / ⇧↓, ⌃Tab: through the tabs, the favourites then the space's others, round
@@ -423,16 +445,16 @@ final class SpacePage: Page {
             [shape, search, listScroll, title].forEach { $0.isHidden = false }
             footName.isHidden = true
             let x = W * 0.28125 - 181.5
-            shape.frame = NSRect(x: x, y: top, width: 398, height: 320)
-            let left = NSRect(x: x, y: top + 264 + 24, width: 398, height: max(0, H - top * 2 - 264 - 24))
-            search.frame = NSRect(x: left.minX, y: left.minY, width: left.width, height: 32)
-            listScroll.frame = NSRect(x: left.minX + 112, y: left.minY + 32 + 32, width: left.width - 112, height: max(0, left.height - 64))
+            // the search in the header, across the middle; the space's name over its notes
+            search.frame = NSRect(x: W / 2 - 200, y: Spacing.titleLine(H) - 16, width: 400, height: 32)
+            shape.frame = NSRect(x: x + 112, y: top, width: 398 - 112, height: 32)
+            listScroll.frame = NSRect(x: x + 112, y: top + 32 + 32, width: 398 - 112, height: max(0, H - top * 2 - 64))
             let right = NSRect(x: W * 0.5, y: top, width: W * 0.21875 + 181.5, height: max(0, H - top * 2))
             title.frame = NSRect(x: right.minX + 24, y: right.minY, width: right.width - 48, height: 32)
             bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 56, width: right.width - 48, height: max(0, right.height - 56))
             // the sides traded (Arrange): the list on the right, the note on the left, each side moved as one
             if Arrange.sidesTraded {
-                for group in [[shape, search, listScroll], [title, bodyScroll]] as [[NSView]] {
+                for group in [[shape, listScroll], [title, bodyScroll]] as [[NSView]] {
                     let whole = group.map(\.frame).reduce(group[0].frame) { $0.union($1) }
                     let dx = Spacing.side(whole, W).minX - whole.minX
                     for v in group { v.frame = v.frame.offsetBy(dx: dx, dy: 0) }
@@ -447,13 +469,11 @@ final class SpacePage: Page {
     }
 }
 
-/// a space's shape, large, its name in it
-final class BigShape: Flipped {
-    let element: String
+/// the space's name over its notes: the word alone, a line under it
+final class SpaceWord: Flipped {
     let name: String
 
-    init(element: String, name: String) {
-        self.element = element
+    init(_ name: String) {
         self.name = name
         super.init(frame: .zero)
     }
@@ -461,14 +481,12 @@ final class BigShape: Flipped {
     required init?(coder: NSCoder) { fatalError() }
 
     override func draw(_ dirtyRect: NSRect) {
-        // its top edge (not its box's) level with HOME and NOVA
-        let inset: [String: CGFloat] = ["water": 1, "earth": 2, "fire": 1.67, "air": 1.75]
-        let y = -300 * (inset[element] ?? 1) / 16 + 1
-        let box = NSRect(x: (bounds.width - 300) / 2, y: y, width: 300, height: 300)
-        Shape.draw(element, in: box, stroke: 2)
-        let s = attributed(name, Fonts.buttons(20), kern: 6.4)
+        let s = attributed(name, Fonts.buttons(16), kern: 4.8)
         let size = s.size()
-        s.draw(at: NSPoint(x: box.midX - (size.width - 6.4) / 2, y: box.midY - size.height / 2))
+        // level with the notes' titles under it (their inset)
+        s.draw(at: NSPoint(x: 8, y: 2))
+        Ink.text.withAlphaComponent(0.8).setFill()
+        NSRect(x: 8, y: 2 + size.height + 4, width: size.width - 4.8, height: 1).fill()
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

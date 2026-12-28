@@ -32,7 +32,7 @@
 - **Full**: FULL (⇧⌘F) lays the note's text over the whole window; Esc brings the rest back.
 - **The list away**: ⌘H leaves the note alone: its title on top, its space's name at the foot.
 - **Highlights**: A passage marked with ⌘B.
-- **Search**: Through the space's notes (/ or ⌘F).
+- **Search**: In the header, through every space's notes at once (/ or ⌘F).
 - **Private**: The notes stay on this Mac, nowhere else.
 
 ## Part of re: space
