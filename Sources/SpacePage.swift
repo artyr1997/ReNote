@@ -3,7 +3,7 @@ import AppKit
 // A space, the app's page, its notes as a browser's tabs (ReSurf's, ReTerm's): its shape with its name on the
 // left, its notes under it (a search over them on top), and the note chosen on the right, written in right
 // there. FAVO top left (the note a favourite, ⇧⌘D), NOVA top right (a new note right here, ⌘T), FULL bottom
-// right (the note's text over the whole window, Esc back), INFO bottom left. Down the left column the
+// right (the note's text over the whole window, its title on top, its space at the foot; Esc back), INFO bottom left. Down the left column the
 // favourite notes, down the right the space's other notes, a dash each. ⌘H: the shape and the list away, the
 // note's title on the title's line, its space's name on the line at the foot.
 
@@ -112,7 +112,7 @@ final class SpacePage: Page {
         needsLayout = true
     }
 
-    /// FULL, ⇧⌘F: the note's text over the whole window, nothing else; again (or Esc) back
+    /// FULL, ⇧⌘F: the note's text over the whole window, its title above, its space below; again (or Esc) back
     func toggleWhole() {
         guard whole || active != nil else { return }
         whole.toggle()
@@ -407,16 +407,15 @@ final class SpacePage: Page {
 
         let away = Self.listHidden
         let top = Spacing.innerTop(H)
-        if whole {
-            // FULL: the text over the whole window, nothing else
-            [shape, search, listScroll, title, footName].forEach { $0.isHidden = true }
-            bodyScroll.frame = NSRect(x: 40, y: 40, width: max(0, W - 80), height: max(0, H - 80))
-        } else if away {
-            // ⌘H: the title on the title's line, the text where what is shown stands, the space's name at the foot
+        if whole || away {
+            // FULL: the text across the whole window; ⌘H: in the middle, as wide as it stood beside the list.
+            // Either way the note's title on the title's line, its space's name on the line at the foot
             [shape, search, listScroll].forEach { $0.isHidden = true }
             title.isHidden = false
             footName.isHidden = false
-            let c = Spacing.content(W, H)
+            let x = W * 0.28125 - 181.5
+            let c = whole ? NSRect(x: 40, y: top, width: max(0, W - 80), height: max(0, H - top * 2))
+                          : NSRect(x: x, y: top, width: W * 0.71875 + 181.5 - x, height: max(0, H - top * 2))
             title.frame = NSRect(x: c.minX, y: Spacing.titleLine(H) - 16, width: c.width, height: 32)
             footName.frame = NSRect(x: c.minX, y: Spacing.footLine(H) - 9, width: c.width, height: 18)
             bodyScroll.frame = c
