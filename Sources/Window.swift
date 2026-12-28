@@ -7,13 +7,17 @@ import AppKit
 enum Corner { case topLeft, topRight, bottomLeft, bottomRight }
 
 enum Route {
-    case home
     /// a space's page, a note in it chosen
     case space(String, Int64?)
     /// a note on the whole page
     case note(Int64)
-    /// a new note, in a space chosen beforehand
-    case new(String?)
+
+    /// where a window opens: the space shown last
+    static var start: Route { .space(lastSpace, nil) }
+    static var lastSpace: String {
+        get { UserDefaults.standard.string(forKey: "lastSpace").flatMap { e in SPACES.contains { $0.element == e } ? e : nil } ?? "water" }
+        set { UserDefaults.standard.set(newValue, forKey: "lastSpace") }
+    }
 }
 
 /// what the window shows: one page at a time
@@ -158,7 +162,7 @@ final class Root: Flipped {
 final class Host: Flipped {
     private(set) var page: Page?
     private var history: [Route] = []
-    private(set) var route: Route = .home
+    private(set) var route: Route = .start
 
     private let info = SideButton("INFO") {}
     private let marks = Marks()
@@ -189,10 +193,8 @@ final class Host: Flipped {
         route = to
         let next: Page
         switch to {
-        case .home: next = HomePage()
-        case .space(let element, let note): next = SpacePage(element: element, note: note)
+        case .space(let element, let note): next = SpacePage(element: element, note: note); Route.lastSpace = element
         case .note(let id): next = EditPage(note: id)
-        case .new(let element): next = EditPage(newIn: element)
         }
         next.host = self
         page?.removeFromSuperview()
@@ -213,9 +215,9 @@ final class Host: Flipped {
         layoutCorners()
     }
 
-    /// to the page before this one (home when there is none)
+    /// to the page before this one (the space shown last when there is none)
     func back() {
-        go(history.popLast() ?? .home, remember: false)
+        go(history.popLast() ?? .start, remember: false)
     }
 
     // ── its pieces laid out ──
@@ -298,13 +300,14 @@ final class Host: Flipped {
             ("⌘ + K", "Favourite note"),
             ("Esc", "Back / Close"),
             ("F / B / M / S", "Open Feel / Body / Mind / Soul"),
-            ("N", "New note"),
+            ("N", "New note in the space"),
+            ("⌘ + H", "Hide / show the notes"),
             ("E / Enter", "Edit note"),
             ("/", "Search"),
             ("⌘ + F", "Search / Full mode while editing"),
             ("↑ / ↓", "Navigate notes"),
             ("← / →", "Switch space"),
-            ("Option + ← / →", "Switch space (new / full note)"),
+            ("Option + ← / →", "Switch space (full note)"),
             ("Backspace", "Delete note"),
         ]
         var views: [NSView] = [heading("RE:NOTE"), divider()]

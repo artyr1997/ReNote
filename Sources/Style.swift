@@ -72,7 +72,7 @@ final class Lang {
     // four characters each, as the English words are four letters
     private let words: [String: String] = [
         "INFO": "詳細情報", "DEL": "削除する", "NOVA": "新規作成", "BACK": "前に戻る", "DRAW": "お絵描き",
-        "FULL": "全画面化", "IMPR": "読み込み", "EXPR": "書き出し", "HOME": "ホームへ", "EXIT": "編集終了",
+        "FULL": "全画面化", "FAVO": "栞を挟む", "EXIT": "編集終了",
         "SAVE": "保存する", "FULL NOTE": "全文表示", "NEXT SPACE": "次の場所", "NEXT": "次の曲へ",
     ]
 

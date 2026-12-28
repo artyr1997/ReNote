@@ -1,18 +1,16 @@
 import AppKit
 
-// A note on the whole page (FULL), or a new one (NOVA): its title on top, the text under it, written in at
-// once, and nothing else: Esc back, ⌥← → another space.
+// A note on the whole page (FULL): its title on top, the text under it, written in at once, and nothing else:
+// Esc back, ⌥← → another space.
 
 final class EditPage: Page {
     /// the note written in: nil for a new one until something is typed
     private var noteId: Int64?
-    private let isNew: Bool
     /// the space the note was in when opened (BACK goes there)
     private var openedIn: String?
     private var spaceIndex = 0
 
     private let back = SideButton("BACK") {}
-    private let nova = SideButton("NOVA") {}
     private let title = Field(size: 18, align: .center)
     private let bodyScroll: FadeScroll
     private let body: NoteText
@@ -30,7 +28,6 @@ final class EditPage: Page {
     private var space: Space? { spaces.indices.contains(spaceIndex) ? spaces[spaceIndex] : spaces.first }
 
     init(note id: Int64) {
-        isNew = false
         (bodyScroll, body) = NoteText.make()
         prev = WordButton("<", font: Fonts.buttons(32)) {}
         next = WordButton(">", font: Fonts.buttons(32)) {}
@@ -45,23 +42,11 @@ final class EditPage: Page {
         setUp()
     }
 
-    init(newIn element: String?) {
-        isNew = true
-        (bodyScroll, body) = NoteText.make()
-        prev = WordButton("<", font: Fonts.buttons(32)) {}
-        next = WordButton(">", font: Fonts.buttons(32)) {}
-        super.init(frame: .zero)
-        if let element, let i = spaces.firstIndex(where: { $0.element == element }) { spaceIndex = i }
-        setUp()
-    }
-
     required init?(coder: NSCoder) { fatalError() }
 
     private func setUp() {
         back.action = { [weak self] in self?.goBack() }
         back.title = "Back (Esc)"
-        nova.action = { [weak self] in self?.newNote() }
-        nova.title = "New note"
 
         title.placeholder = "Title"
         title.placeholderAlpha = 0.25
@@ -85,7 +70,7 @@ final class EditPage: Page {
         selector.addSubview(next)
         addSubview(selector)
         Hints.mark(selector, "Space", "The note's space. < and > move it to another.")
-        [back, nova].forEach(addSubview)
+        addSubview(back)
         addSubview(favs)
         addSubview(parts)
         parts.text = body
@@ -161,9 +146,6 @@ final class EditPage: Page {
         if let id = noteId {
             Store.shared.update(id, space: space.id, title: t, body: b, updatedAt: time)
             if Favourites.contains(id) { favs.reload() }
-        } else if isNew {
-            if !force && t.isEmpty && b.isEmpty { return }
-            noteId = Store.shared.add(space: space.id, title: t, body: b, createdAt: time, updatedAt: time)
         }
     }
 
@@ -176,26 +158,7 @@ final class EditPage: Page {
     }
 
     private func goBack() {
-        if isNew {
-            host?.back()
-        } else if let openedIn {
-            host?.go(.space(openedIn, nil))
-        } else {
-            host?.go(.home)
-        }
-    }
-
-    /// NOVA: a new note; here, a fresh one on the same page (this one kept)
-    private func newNote() {
-        guard isNew else {
-            host?.go(.new(space?.element))
-            return
-        }
-        flush()
-        noteId = nil
-        title.stringValue = ""
-        body.load("")
-        body.focusAtEnd()
+        if let openedIn { host?.go(.space(openedIn, noteId)) } else { host?.back() }
     }
 
     // ── keys ──
@@ -217,9 +180,8 @@ final class EditPage: Page {
     override func layout() {
         super.layout()
         place(back, .topLeft)
-        place(nova, .topRight)
         // its title and text alone (Esc back, ⌥← → its space)
-        if bare { [back, nova].forEach { $0.isHidden = true } }
+        if bare { back.isHidden = true }
         selector.isHidden = bare
 
         let block: NSRect

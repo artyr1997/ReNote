@@ -28,6 +28,8 @@ final class SideButton: NSView {
     static var width: CGFloat { 42 * Scale.buttons }
 
     private var hover = false { didSet { needsDisplay = true } }
+    /// the one chosen: framed in the ink (on glass a frame means chosen)
+    var chosen = false { didSet { needsDisplay = true } }
 
     init(_ word: String, as key: String? = nil, _ action: @escaping () -> Void) {
         self.word = word
@@ -70,8 +72,14 @@ final class SideButton: NSView {
         let attrs: [NSAttributedString.Key: Any] = [
             .font: Fonts.side(Self.size),
             // the ink, a little faint until pointed at
-            .foregroundColor: NSColor(white: 1, alpha: 0.8 * (hover ? 1 : 0.75)),
+            .foregroundColor: NSColor(white: 1, alpha: 0.8 * (hover || chosen ? 1 : 0.75)),
         ]
+        if chosen {
+            Ink.text.setStroke()
+            let frame = NSBezierPath(rect: bounds.insetBy(dx: 0.5, dy: 0.5))
+            frame.lineWidth = 1
+            frame.stroke()
+        }
         var y = padTop
         for letter in shown {
             let s = NSAttributedString(string: String(letter), attributes: attrs)

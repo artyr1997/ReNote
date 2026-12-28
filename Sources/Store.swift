@@ -174,12 +174,6 @@ final class Store {
         return sqlite3_last_insert_rowid(db)
     }
 
-    func addMany(_ notes: [(space: Int64, title: String, body: String, createdAt: Int64, updatedAt: Int64)]) {
-        exec("BEGIN")
-        for n in notes { add(space: n.space, title: n.title, body: n.body, createdAt: n.createdAt, updatedAt: n.updatedAt) }
-        exec("COMMIT")
-    }
-
     /// only the fields given change
     func update(_ id: Int64, space: Int64? = nil, title: String? = nil, body: String? = nil, updatedAt: Int64? = nil) {
         run("""

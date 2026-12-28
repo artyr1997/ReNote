@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "left": .init(123, "\u{F702}", []), "right": .init(124, "\u{F703}", []), "newNote": .init(45, "n", []),
             "edit": .init(14, "e", []), "enter": .init(36, "\r", []), "search": .init(44, "/", []),
             "find": .init(3, "f"), "delete": .init(51, "\u{7F}", []), "esc": .init(53, "\u{1B}", []),
-            "save": .init(1, "s"), "highlight": .init(11, "b"),
+            "save": .init(1, "s"), "highlight": .init(11, "b"), "favourite": .init(40, "k"), "list": .init(4, "h"),
             "undo": .init(6, "z"), "redo": .init(6, "z", [.command, .shift]), "redoY": .init(16, "y", .control),
             "moveUp": .init(126, "\u{F700}", [.command, .shift]), "moveDown": .init(125, "\u{F701}", [.command, .shift]),
             "moveFavUp": .init(126, "\u{F700}", [.command, .option, .shift]),
@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @discardableResult
     func open(_ frame: NSRect) -> NoteWindow {
         let w = NoteWindow(frame: frame)
-        w.host.go(.home)
+        w.host.go(.start)
         w.open()
         return w
     }
@@ -60,7 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func menu() -> NSMenu {
         let bar = NSMenu()
         let app = NSMenu()
-        app.addItem(withTitle: "Hide ReNote", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        // ⌘H is the notes list here, not Hide
+        app.addItem(withTitle: "Hide ReNote", action: #selector(NSApplication.hide(_:)), keyEquivalent: "")
         let others = app.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         others.keyEquivalentModifierMask = [.command, .option]
         app.addItem(.separator())

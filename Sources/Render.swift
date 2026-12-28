@@ -18,18 +18,18 @@ enum Render {
         store.add(space: store.spaces[1].id, title: "Plan the week", body: "", createdAt: t, updatedAt: t)
 
         let sizes: [(String, NSSize)] = [("wide", NSSize(width: 1440, height: 900)), ("small", NSSize(width: 640, height: 420))]
-        let routes: [(String, Route)] = [("home", .home), ("space", .space("water", first)), ("note", .note(first)), ("new", .new("fire"))]
+        let routes: [(String, Route)] = [("space", .space("water", first)), ("note", .note(first))]
         for (sizeName, size) in sizes {
             for (name, route) in routes {
                 let w = NoteWindow(frame: NSRect(origin: .zero, size: size))
                 w.host.go(route)
                 shoot(w, "\(dir)/\(name)-\(sizeName).png")
-                if name == "home" && sizeName == "wide", let home = w.root.allSubviews.compactMap({ $0 as? HomePage }).first {
-                    home.searchForRender("o")
-                    shoot(w, "\(dir)/search-\(sizeName).png")
-                    home.searchForRender("")
+                if name == "space" && sizeName == "wide", let page = w.root.allSubviews.compactMap({ $0 as? SpacePage }).first {
+                    page.toggleList()
+                    shoot(w, "\(dir)/space-nolist-\(sizeName).png")
+                    page.toggleList()
                 }
-                if name == "home" && sizeName == "wide" {
+                if name == "space" && sizeName == "wide" {
                     w.host.showInfo()
                     shoot(w, "\(dir)/info-\(sizeName).png")
                     w.host.close()
