@@ -341,15 +341,7 @@ final class Host: Flipped {
     func counts(_ stats: (total: Int, bySpace: [String: Int])) -> [NSView] {
         let total = label(tx(stats.total == 1 ? "{n} note" : "{n} notes", ["n": stats.total]), Fonts.words(32), kern: 1.6)
         let rows = SPACES.map { s -> NSView in
-            let shape = ShapeView(s.element)
-            shape.translatesAutoresizingMaskIntoConstraints = false
-            shape.widthAnchor.constraint(equalToConstant: 12).isActive = true
-            shape.heightAnchor.constraint(equalToConstant: 12).isActive = true
-            let name = label(s.english.uppercased(), Fonts.buttons(13), kern: 2.6)
-            let left = NSStackView(views: [shape, name])
-            left.spacing = 12
-            left.alignment = .centerY
-            return row(left, label("\(stats.bySpace[s.english] ?? 0)", Fonts.words(18), Ink.text.withAlphaComponent(0.6)))
+            return row(label(s.english.uppercased(), Fonts.buttons(13), kern: 2.6), label("\(stats.bySpace[s.english] ?? 0)", Fonts.words(18), Ink.text.withAlphaComponent(0.6)))
         }
         return [total, stack(rows, spacing: 8)]
     }
