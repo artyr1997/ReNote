@@ -1,10 +1,10 @@
 import AppKit
 
-// A space, the app's page, its notes as a browser's tabs (ReSurf's, ReTerm's): its name, underlined, on the
-// left, its notes under it; the search in the header, over every space's notes; and the note chosen on the right, written in right
+// A space, the app's page, its notes as a browser's tabs (ReSurf's, ReTerm's): its notes on the left, the
+// search in the header over every space's notes, the space's name on the line at the foot; and the note chosen on the right, written in right
 // there. FAVO top left (the note a favourite, ⇧⌘D), NOVA top right (a new note right here, ⌘T), FULL bottom
 // right (the note's text over the whole window, its title on top, its space at the foot; Esc back), INFO bottom left. Down the left column the
-// favourite notes, down the right the space's other notes, a dash each. ⌘H: the name and the list away, the
+// favourite notes, down the right the space's other notes, a dash each. ⌘H: the list away, the
 // note's title on the title's line, its space's name on the line at the foot.
 
 final class SpacePage: Page {
@@ -15,8 +15,7 @@ final class SpacePage: Page {
     private let favo = SideButton("FAVO") {}
     private let nova = SideButton("NOVA") {}
     private let full = SideButton("FULL", as: "FULL NOTE") {}
-    private let shape: SpaceWord
-    /// ⌘H: the space's name, on the line at the foot
+    /// the space's name, on the line at the foot
     private let footName: NSTextField
     private let search = Field(size: 18, align: .center)
     private let list = NotesList()
@@ -34,7 +33,6 @@ final class SpacePage: Page {
 
     init(element: String, note: Int64?) {
         space = Store.shared.space(element)
-        shape = SpaceWord(space?.english.uppercased() ?? "")
         footName = label(space?.english.uppercased() ?? "", Fonts.buttons(12), NSColor(white: 1, alpha: 0.48), kern: 3.6, align: .center)
         (bodyScroll, body) = NoteText.make()
         super.init(frame: .zero)
@@ -47,7 +45,6 @@ final class SpacePage: Page {
         full.action = { [weak self] in self?.toggleWhole() }
         full.title = "Full (⇧⌘F)"
 
-        addSubview(shape)
         addSubview(footName)
         search.placeholder = "Search"
         search.toolTip = "Search (/)"
@@ -103,7 +100,7 @@ final class SpacePage: Page {
         title.alphaValue = notes.isEmpty ? 0.3 : 1
     }
 
-    /// ⌘H: the name and the list away, or back; kept
+    /// ⌘H: the list away, or back; kept
     static var listHidden: Bool {
         get { UserDefaults.standard.bool(forKey: "notesListHidden") }
         set { UserDefaults.standard.set(newValue, forKey: "notesListHidden") }
@@ -432,64 +429,40 @@ final class SpacePage: Page {
         if whole || away {
             // FULL: the text across the whole window; ⌘H: in the middle, as wide as it stood beside the list.
             // Either way the note's title on the title's line, its space's name on the line at the foot
-            [shape, search, listScroll].forEach { $0.isHidden = true }
+            [search, listScroll].forEach { $0.isHidden = true }
             title.isHidden = false
             footName.isHidden = false
             let x = W * 0.28125 - 181.5
             let c = whole ? NSRect(x: 40, y: top, width: max(0, W - 80), height: max(0, H - top * 2))
                           : NSRect(x: x, y: top, width: W * 0.71875 + 181.5 - x, height: max(0, H - top * 2))
             title.frame = NSRect(x: c.minX, y: Spacing.titleLine(H) - 16, width: c.width, height: 32)
-            footName.frame = NSRect(x: c.minX, y: Spacing.footLine(H) - 9, width: c.width, height: 18)
             bodyScroll.frame = c
         } else {
-            [shape, search, listScroll, title].forEach { $0.isHidden = false }
-            footName.isHidden = true
+            [search, listScroll, title, footName].forEach { $0.isHidden = false }
             let x = W * 0.28125 - 181.5
-            // the search in the header, across the middle; the space's name over its notes
+            // the search in the header, across the middle
             search.frame = NSRect(x: W / 2 - 200, y: Spacing.titleLine(H) - 16, width: 400, height: 32)
-            shape.frame = NSRect(x: x + 112, y: top, width: 398 - 112, height: 32)
-            listScroll.frame = NSRect(x: x + 112, y: top + 32 + 32, width: 398 - 112, height: max(0, H - top * 2 - 64))
+            listScroll.frame = NSRect(x: x + 112, y: top, width: 398 - 112, height: max(0, H - top * 2))
             let right = NSRect(x: W * 0.5, y: top, width: W * 0.21875 + 181.5, height: max(0, H - top * 2))
             title.frame = NSRect(x: right.minX + 24, y: right.minY, width: right.width - 48, height: 32)
             bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 56, width: right.width - 48, height: max(0, right.height - 56))
             // the sides traded (Arrange): the list on the right, the note on the left, each side moved as one
             if Arrange.sidesTraded {
-                for group in [[shape, listScroll], [title, bodyScroll]] as [[NSView]] {
+                for group in [[listScroll], [title, bodyScroll]] as [[NSView]] {
                     let whole = group.map(\.frame).reduce(group[0].frame) { $0.union($1) }
                     let dx = Spacing.side(whole, W).minX - whole.minX
                     for v in group { v.frame = v.frame.offsetBy(dx: dx, dy: 0) }
                 }
             }
         }
+        // the space's name at the foot, in the middle, whatever is shown
+        footName.frame = NSRect(x: 0, y: Spacing.footLine(H) - 9, width: W, height: 18)
         list.frame.size.width = listScroll.contentSize.width
         list.layoutRows()
         placeWidgets(favs, others, W, H)
         favs.shown = !whole
         others.shown = !whole
     }
-}
-
-/// the space's name over its notes: the word alone, a line under it
-final class SpaceWord: Flipped {
-    let name: String
-
-    init(_ name: String) {
-        self.name = name
-        super.init(frame: .zero)
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let s = attributed(name, Fonts.buttons(16), kern: 4.8)
-        let size = s.size()
-        // level with the notes' titles under it (their inset)
-        s.draw(at: NSPoint(x: 8, y: 2))
-        Ink.text.withAlphaComponent(0.8).setFill()
-        NSRect(x: 8, y: 2 + size.height + 4, width: size.width - 4.8, height: 1).fill()
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 /// a space's notes, by title; the chosen one underlined
