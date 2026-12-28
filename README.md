@@ -6,7 +6,7 @@
   <p><a href="https://getrespace.app/download/ReSpace.dmg">Download for Mac</a> · <a href="https://getrespace.app">getrespace.app</a> · <a href="https://ko-fi.com/artursavytskyi">Support</a></p>
 </div>
 
-**re: note** keeps notes in four rooms: Feel, Body, Mind and Soul. Write, draw between the words, mark what matters, and find anything again. Everything stays on this Mac.
+**re: note** keeps notes in four rooms: Feel, Body, Mind and Soul. Write, mark what matters, keep favourites close, and find anything again. Everything stays on this Mac.
 
 <p align="center">
   <a href="https://getrespace.app">
@@ -25,10 +25,11 @@
 
 ## What it does
 
-- **Four spaces**: Feel, Body, Mind and Soul: four rooms for notes.
-- **Drawings**: Drawn between the words of a note (⌘D).
+- **Four spaces**: Feel, Body, Mind and Soul: four rooms for notes, each the app's page (F, B, M, S).
+- **New notes**: NOVA (N) writes one right in the space shown.
+- **Favourites**: FAVO (⌘K) keeps a note down the left edge, wherever you are.
 - **Highlights**: A passage marked with ⌘B.
-- **Search**: Through every note, in every space.
+- **Search**: Through the space's notes; ⌘H puts the list away for a wider note.
 - **Private**: The notes stay on this Mac, nowhere else.
 
 ## Part of re: space
@@ -58,11 +59,13 @@ Native Swift and AppKit. Runs on **macOS 13 Ventura or later**, on Apple silicon
 | ⌘N | new window |
 | ↑ / ↓ | select a note |
 | ← / → | another space |
-| N | new note |
+| N | new note in the space |
+| F / B / M / S | Feel / Body / Mind / Soul |
+| ⌘K | favourite |
+| ⌘H | the notes list away / back |
 | E / ↩ | edit |
 | / or ⌘F | search |
 | ⌫ | delete |
-| Esc | home |
 
 **A note**
 
@@ -71,16 +74,8 @@ Native Swift and AppKit. Runs on **macOS 13 Ventura or later**, on Apple silicon
 | ⌘S | save |
 | Esc | back |
 | ⌘B | highlight |
-| ⌘D | draw |
 | ⌘Z | undo |
 | ⇧⌘Z or ⌃Y | redo |
-
-**Drawing**
-
-| Key | Does |
-| :--- | :--- |
-| drag | draw |
-| ⌥ drag | rub out |
 
 With [re: desk](https://github.com/artyr1997/ReDesk) running, every key here can be set to your own in its keys sheet (⌘/).
 
