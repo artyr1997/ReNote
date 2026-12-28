@@ -295,7 +295,6 @@ final class Host: Flipped {
             ("⌘ + N", "New window"),
             ("⌘ + S", "Save"),
             ("⌘ + B", "Highlight selected text"),
-            ("⌘ + D", "Draw"),
             ("⌘ + K", "Favourite note"),
             ("Esc", "Back / Close"),
             ("F / B / M / S", "Open Feel / Body / Mind / Soul"),

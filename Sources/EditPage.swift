@@ -1,7 +1,7 @@
 import AppKit
 
 // A note on the whole page (FULL), or a new one (NOVA): its title on top, the text under it, written in at
-// once, and nothing else: Esc back, ⌘D a drawing where the caret is, ⌥← → another space.
+// once, and nothing else: Esc back, ⌥← → another space.
 
 final class EditPage: Page {
     /// the note written in: nil for a new one until something is typed
@@ -13,7 +13,6 @@ final class EditPage: Page {
 
     private let back = SideButton("BACK") {}
     private let nova = SideButton("NOVA") {}
-    private let drawButton = SideButton("DRAW") {}
     private let title = Field(size: 18, align: .center)
     private let bodyScroll: FadeScroll
     private let body: NoteText
@@ -63,8 +62,6 @@ final class EditPage: Page {
         back.title = "Back (Esc)"
         nova.action = { [weak self] in self?.newNote() }
         nova.title = "New note"
-        drawButton.action = { [weak self] in self?.body.draw() }
-        drawButton.title = "Draw (⌘D)"
 
         title.placeholder = "Title"
         title.placeholderAlpha = 0.25
@@ -88,7 +85,7 @@ final class EditPage: Page {
         selector.addSubview(next)
         addSubview(selector)
         Hints.mark(selector, "Space", "The note's space. < and > move it to another.")
-        [back, nova, drawButton].forEach(addSubview)
+        [back, nova].forEach(addSubview)
         addSubview(favs)
         addSubview(parts)
         parts.text = body
@@ -221,9 +218,8 @@ final class EditPage: Page {
         super.layout()
         place(back, .topLeft)
         place(nova, .topRight)
-        place(drawButton, .bottomRight)
-        // its title and text alone (Esc back, ⌘D draws, ⌥← → its space)
-        if bare { [back, nova, drawButton].forEach { $0.isHidden = true } }
+        // its title and text alone (Esc back, ⌥← → its space)
+        if bare { [back, nova].forEach { $0.isHidden = true } }
         selector.isHidden = bare
 
         let block: NSRect

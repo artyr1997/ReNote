@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "left": .init(123, "\u{F702}", []), "right": .init(124, "\u{F703}", []), "newNote": .init(45, "n", []),
             "edit": .init(14, "e", []), "enter": .init(36, "\r", []), "search": .init(44, "/", []),
             "find": .init(3, "f"), "delete": .init(51, "\u{7F}", []), "esc": .init(53, "\u{1B}", []),
-            "save": .init(1, "s"), "highlight": .init(11, "b"), "draw": .init(2, "d"),
+            "save": .init(1, "s"), "highlight": .init(11, "b"),
             "undo": .init(6, "z"), "redo": .init(6, "z", [.command, .shift]), "redoY": .init(16, "y", .control),
             "moveUp": .init(126, "\u{F700}", [.command, .shift]), "moveDown": .init(125, "\u{F701}", [.command, .shift]),
             "moveFavUp": .init(126, "\u{F700}", [.command, .option, .shift]),

@@ -91,14 +91,10 @@ func withoutDrawings(_ text: String) -> String {
     Drawing.pattern.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length), withTemplate: "")
 }
 
-/// A drawing between the words: a line of its own, as wide as the text, drawn on right there with the pen
-/// (dragged), or rubbed out with ⌥. No frame: while the pointer is over it its corners are marked with a thin +.
+/// A drawing between the words (from when notes could be drawn in): a line of its own, as wide as the text,
+/// only to look at now. No frame.
 final class DrawingCell: NSTextAttachmentCell {
     var drawing: Drawing { didSet { picture = nil } }
-    /// the stroke being drawn
-    var live: Stroke?
-    var hover = false
-    weak var text: NoteText?
     private var picture: (width: CGFloat, image: NSImage)?
 
     /// the room above and under it
@@ -124,70 +120,23 @@ final class DrawingCell: NSTextAttachmentCell {
     override func cellSize() -> NSSize { NSSize(width: drawing.w, height: drawing.h + 2 * Self.margin) }
 
     private func image(width: CGFloat) -> NSImage {
-        if live == nil, let picture, picture.width == width { return picture.image }
+        if let picture, picture.width == width { return picture.image }
         let scale = width / drawing.w
         let size = NSSize(width: width, height: drawing.h * scale)
-        let strokes = drawing.strokes + (live.map { [$0] } ?? [])
+        let strokes = drawing.strokes
         let image = NSImage(size: size, flipped: true) { _ in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
             c.scaleBy(x: scale, y: scale)
             for s in strokes { Drawing.draw(s, in: c) }
             return true
         }
-        if live == nil { picture = (width, image) }
+        picture = (width, image)
         return image
     }
 
     override func draw(withFrame cellFrame: NSRect, in controlView: NSView?) {
         let content = cellFrame.insetBy(dx: 0, dy: Self.margin)
         image(width: content.width).draw(in: content, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-        guard hover, text?.isEditable == true else { return }
-        // its corners marked with a +, as ReDesk marks the windows'
-        Ink.line.withAlphaComponent(0.5 * 0.9).setFill()
-        for corner in [NSPoint(x: content.minX, y: content.minY), NSPoint(x: content.maxX, y: content.minY),
-                       NSPoint(x: content.minX, y: content.maxY), NSPoint(x: content.maxX, y: content.maxY)] {
-            NSRect(x: corner.x - 7.5, y: corner.y - 0.5, width: 15, height: 1).fill()
-            NSRect(x: corner.x - 0.5, y: corner.y - 7.5, width: 1, height: 15).fill()
-        }
-    }
-
-    override func wantsToTrackMouse() -> Bool { true }
-
-    override func wantsToTrackMouse(for theEvent: NSEvent, in cellFrame: NSRect, of controlView: NSView?, atCharacterIndex charIndex: Int) -> Bool {
-        text?.isEditable == true
-    }
-
-    /// a stroke drawn while the button is down: the pen, or the rubber with ⌥
-    override func trackMouse(with theEvent: NSEvent, in cellFrame: NSRect, of controlView: NSView?,
-                             atCharacterIndex charIndex: Int, untilMouseUp flag: Bool) -> Bool {
-        guard let view = controlView, let text, text.isEditable, let window = view.window else { return false }
-        let content = cellFrame.insetBy(dx: 0, dy: Self.margin)
-        let scale = content.width / drawing.w
-        func at(_ e: NSEvent) -> CGPoint {
-            let p = view.convert(e.locationInWindow, from: nil)
-            return CGPoint(x: (p.x - content.minX) / scale, y: (p.y - content.minY) / scale)
-        }
-        var stroke = Stroke(rub: theEvent.modifierFlags.contains(.option), points: [at(theEvent)])
-        live = stroke
-        view.setNeedsDisplay(cellFrame)
-        while let e = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-            if e.type == .leftMouseUp { break }
-            let p = at(e)
-            let last = stroke.points[stroke.points.count - 1]
-            if hypot(p.x - last.x, p.y - last.y) * scale < 0.8 { continue }
-            stroke.points.append(p)
-            live = stroke
-            view.setNeedsDisplay(cellFrame)
-            view.displayIfNeeded()
-        }
-        live = nil
-        var next = drawing
-        next.strokes.append(stroke)
-        // drawn near its bottom: more room under it
-        let lowest = stroke.points.map(\.y).max() ?? 0
-        if !stroke.rub && lowest > next.h - 40 { next.h = ceil(lowest + Drawing.grow) }
-        text.change(self, to: next)
-        return true
     }
 }
 
@@ -207,7 +156,6 @@ final class NoteText: NSTextView {
             enclosingScrollView?.alphaValue = disabled ? 0.3 : 1
         }
     }
-    private var hovered: DrawingCell?
 
     /// the text in its scroll, its lines fading at the edges
     static func make() -> (FadeScroll, NoteText) {
@@ -315,7 +263,6 @@ final class NoteText: NSTextView {
 
     private func drawing(_ d: Drawing) -> NSAttributedString {
         let cell = DrawingCell(d)
-        cell.text = self
         let attachment = NSTextAttachment()
         attachment.attachmentCell = cell
         let s = NSMutableAttributedString(attachment: attachment)
@@ -385,43 +332,8 @@ final class NoteText: NSTextView {
         didChangeText()
     }
 
-    /// ⌘D / DRAW: a new, empty drawing where the caret is (a line of its own), as wide as the text
-    func draw() {
-        guard isEditable, let s = textStorage, let container = textContainer else { return }
-        window?.makeFirstResponder(self)
-        let width = max(200, container.size.width - 2 * container.lineFragmentPadding)
-        let r = selectedRange()
-        let piece = NSMutableAttributedString()
-        if r.location > 0 && (s.string as NSString).character(at: r.location - 1) != 10 {
-            piece.append(NSAttributedString(string: "\n", attributes: attrs))
-        }
-        piece.append(drawing(Drawing(w: width, h: Drawing.height, strokes: [])))
-        guard shouldChangeText(in: r, replacementString: piece.string) else { return }
-        s.replaceCharacters(in: r, with: piece)
-        didChangeText()
-        setSelectedRange(NSRange(location: r.location + piece.length, length: 0))
-    }
-
-    /// a drawing drawn on (or back as it was, ⌘Z)
-    func change(_ cell: DrawingCell, to next: Drawing) {
-        let before = cell.drawing
-        undoManager?.registerUndo(withTarget: self) { $0.change(cell, to: before) }
-        cell.drawing = next
-        if let s = textStorage {
-            s.enumerateAttribute(.attachment, in: NSRange(location: 0, length: s.length)) { v, r, stop in
-                if (v as? NSTextAttachment)?.attachmentCell === cell {
-                    layoutManager?.invalidateLayout(forCharacterRange: r, actualCharacterRange: nil)
-                    stop.pointee = true
-                }
-            }
-        }
-        needsDisplay = true
-        onChange?()
-    }
-
     override func keyDown(with event: NSEvent) {
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if mods == .command && event.keyCode == 2 { return draw() }        // ⌘D
         if mods == .command && event.keyCode == 11 { return toggleMark() } // ⌘B
         if mods == .control && event.keyCode == 16 { undoManager?.redo(); return } // ⌃Y
         super.keyDown(with: event)
@@ -429,7 +341,7 @@ final class NoteText: NSTextView {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if window?.firstResponder === self && mods == .command && (event.keyCode == 2 || event.keyCode == 11) {
+        if window?.firstResponder === self && mods == .command && event.keyCode == 11 {
             keyDown(with: event)
             return true
         }
@@ -486,44 +398,6 @@ final class NoteText: NSTextView {
             let s = attributed(placeholder, Fonts.words(size), Ink.line.withAlphaComponent(0.5 * 0.25))
             s.draw(at: NSPoint(x: textContainerOrigin.x + pad, y: textContainerOrigin.y + (size * lineHeight - s.size().height)))
         }
-    }
-
-    // ── a drawing under the pointer: its corners marked, the pointer a cross ──
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        for area in trackingAreas where area.userInfo?["drawings"] != nil { removeTrackingArea(area) }
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
-                                       owner: self, userInfo: ["drawings": true]))
-    }
-
-    private func cell(at point: NSPoint) -> DrawingCell? {
-        guard let layout = layoutManager, let container = textContainer, let s = textStorage, s.length > 0 else { return nil }
-        let p = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
-        let glyph = layout.glyphIndex(for: p, in: container)
-        let char = layout.characterIndexForGlyph(at: glyph)
-        guard char < s.length, let cell = (s.attribute(.attachment, at: char, effectiveRange: nil) as? NSTextAttachment)?.attachmentCell as? DrawingCell else { return nil }
-        let rect = layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
-        return rect.contains(p) ? cell : nil
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        super.mouseMoved(with: event)
-        let over = cell(at: convert(event.locationInWindow, from: nil))
-        if over !== hovered {
-            hovered?.hover = false
-            over?.hover = true
-            hovered = over
-            needsDisplay = true
-        }
-        if over != nil && isEditable { NSCursor.crosshair.set() }
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        super.mouseExited(with: event)
-        hovered?.hover = false
-        hovered = nil
-        needsDisplay = true
     }
 
     /// the caret at the end, ready to write
