@@ -31,6 +31,8 @@ class Page: Flipped {
     /// the window became the one in use, or stopped being it
     func focusChanged(_ focused: Bool) {}
 
+    /// a window big enough for the side buttons and the columns (a small one: the keys only)
+    var wide: Bool { host?.wide ?? true }
     var W: CGFloat { bounds.width }
     var H: CGFloat { bounds.height }
 
@@ -164,6 +166,7 @@ final class Host: Flipped {
     private let strip = DragStrip()
     private var popup: Popup?
 
+    var wide: Bool { bounds.width >= 760 && bounds.height >= 560 }
     var focused = true
 
     var pinned = false { didSet { marks.pinned = pinned } }
@@ -222,12 +225,12 @@ final class Host: Flipped {
     }
 
     private func layoutCorners() {
-        if let page { place(info, .bottomLeft, in: self); info.isHidden = page.bare }
+        if let page { place(info, .bottomLeft, in: self); info.isHidden = page.bare || !wide }
         strip.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 28)
         marks.frame = NSRect(x: 14, y: 14, width: 13, height: 40)
     }
 
-    /// a side button in its corner, as in every Re app
+    /// a side button in its corner, as in every Re app (gone in a small window: the keys only)
     func place(_ b: SideButton, _ c: Corner, in view: NSView) {
         let W = view.bounds.width, H = view.bounds.height
         b.top = c == .topLeft || c == .topRight

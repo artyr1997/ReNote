@@ -32,6 +32,15 @@ enum Render {
             shoot(w, "\(dir)/space-full.png")
             page.toggleWhole()
         }
+        // a small window: no side buttons, no columns
+        let small = NoteWindow(frame: NSRect(origin: .zero, size: NSSize(width: 700, height: 900)))
+        small.host.go(.space("water", first))
+        shoot(small, "\(dir)/small.png")
+        if let page = small.root.allSubviews.compactMap({ $0 as? SpacePage }).first {
+            page.toggleList()
+            shoot(small, "\(dir)/small-toggled.png")
+            page.toggleList()
+        }
         w.host.showInfo()
         shoot(w, "\(dir)/info.png")
         w.host.close()

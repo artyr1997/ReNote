@@ -419,9 +419,10 @@ final class SpacePage: Page {
         place(favo, .topLeft)
         place(nova, .topRight)
         place(full, .bottomRight)
-        favo.isHidden = whole || active == nil
-        full.isHidden = whole || active == nil
-        nova.isHidden = whole
+        // a small window: no side buttons, no columns, the keys only
+        favo.isHidden = whole || active == nil || !wide
+        full.isHidden = whole || active == nil || !wide
+        nova.isHidden = whole || !wide
         full.chosen = whole
 
         let away = Self.listHidden
@@ -433,17 +434,19 @@ final class SpacePage: Page {
             title.isHidden = false
             footName.isHidden = false
             let x = W * 0.28125 - 181.5
-            let c = whole ? NSRect(x: 40, y: top, width: max(0, W - 80), height: max(0, H - top * 2))
+            let c = whole || !wide ? NSRect(x: 40, y: top, width: max(0, W - 80), height: max(0, H - top * 2))
                           : NSRect(x: x, y: top, width: W * 0.71875 + 181.5 - x, height: max(0, H - top * 2))
             title.frame = NSRect(x: c.minX, y: Spacing.titleLine(H) - 16, width: c.width, height: 32)
             bodyScroll.frame = c
         } else {
             [search, listScroll, title, footName].forEach { $0.isHidden = false }
-            let x = W * 0.28125 - 181.5
+            let x = wide ? W * 0.28125 - 181.5 : 40 - 112
             // the search in the header, across the middle
-            search.frame = NSRect(x: W / 2 - 200, y: Spacing.titleLine(H) - 16, width: 400, height: 32)
-            listScroll.frame = NSRect(x: x + 112, y: top, width: 398 - 112, height: max(0, H - top * 2))
-            let right = NSRect(x: W * 0.5, y: top, width: W * 0.21875 + 181.5, height: max(0, H - top * 2))
+            search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: Spacing.titleLine(H) - 16, width: min(400, W - 80), height: 32)
+            listScroll.frame = NSRect(x: x + 112, y: top, width: wide ? 398 - 112 : W * 0.3 - 40, height: max(0, H - top * 2))
+            // a small window: the list on the left third, the note beside it to the edge
+            let right = wide ? NSRect(x: W * 0.5, y: top, width: W * 0.21875 + 181.5, height: max(0, H - top * 2))
+                             : NSRect(x: W * 0.36, y: top, width: W * 0.64 - 16, height: max(0, H - top * 2))
             title.frame = NSRect(x: right.minX + 24, y: right.minY, width: right.width - 48, height: 32)
             bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 56, width: right.width - 48, height: max(0, right.height - 56))
             // the sides traded (Arrange): the list on the right, the note on the left, each side moved as one
@@ -460,8 +463,8 @@ final class SpacePage: Page {
         list.frame.size.width = listScroll.contentSize.width
         list.layoutRows()
         placeWidgets(favs, others, W, H)
-        favs.shown = !whole
-        others.shown = !whole
+        favs.shown = !whole && wide
+        others.shown = !whole && wide
     }
 }
 
