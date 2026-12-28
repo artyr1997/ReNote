@@ -160,7 +160,22 @@ final class SpacePage: Page {
 
     private func reload() {
         guard let space else { return }
-        notes = Store.shared.notes(in: space.id)
+        notes = NoteOrder.sorted(Store.shared.notes(in: space.id))
+    }
+
+    /// ⇧⌘↑ / ⇧⌘↓ (not writing): the note open up or down its column, as ReSurf's tabs; a favourite among the
+    /// favourites, another among the space's others (the list goes the same way)
+    private func moveTab(_ d: Int) {
+        guard let id = active else { return }
+        if Favourites.contains(id) { return Favourites.move(id, d) }
+        let column = others.notes
+        guard let i = column.firstIndex(where: { $0.id == id }), column.indices.contains(i + d),
+              let a = notes.firstIndex(where: { $0.id == id }),
+              let b = notes.firstIndex(where: { $0.id == column[i + d].id }) else { return NSSound.beep() }
+        notes.swapAt(a, b)
+        NoteOrder.keep(notes)
+        refreshList()
+        list.reveal(id)
     }
 
     /// what is searched for, kept going to another space (a note found there opened)
@@ -380,6 +395,10 @@ final class SpacePage: Page {
             }
         }
         if typing { return false }
+        if mods == cmdShift && (e.keyCode == 126 || e.keyCode == 125) {       // ⇧⌘↑ / ⇧⌘↓: the tab moved
+            moveTab(e.keyCode == 126 ? -1 : 1)
+            return true
+        }
         if mods == .shift {
             switch e.keyCode {
             case 126: cycle(-1)                                                // ⇧↑

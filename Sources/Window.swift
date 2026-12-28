@@ -305,7 +305,7 @@ final class Host: Flipped {
             ("/, ⌘ + F", "Search"),
             ("⌘ + S", "Save"),
             ("⌘ + B", "Highlight selected text"),
-            ("⇧ + ⌘ + ↑ / ↓", "Move the paragraph"),
+            ("⇧ + ⌘ + ↑ / ↓", "Move the note (writing: the paragraph)"),
             ("⇧ + ⌘ + ⌫, Backspace", "Delete note"),
         ]
         var views: [NSView] = [heading("RE:NOTE"), divider()]

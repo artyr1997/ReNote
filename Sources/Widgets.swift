@@ -39,6 +39,32 @@ enum Favourites {
     }
 }
 
+/// the order of the notes in their spaces (the list, the right column), as they were moved (⇧⌘↑ / ⇧⌘↓), kept
+/// between launches; a note not in it yet (a new one) comes first
+enum NoteOrder {
+    private static let key = "noteOrder"
+
+    static var ids: [Int64] {
+        get { (UserDefaults.standard.array(forKey: key) as? [NSNumber])?.map(\.int64Value) ?? [] }
+        set { UserDefaults.standard.set(newValue.map { NSNumber(value: $0) }, forKey: key) }
+    }
+
+    /// a space's notes in their order (those not in it first, the newest on top, as they come)
+    static func sorted(_ notes: [Note]) -> [Note] {
+        var at: [Int64: Int] = [:]
+        for (i, id) in ids.enumerated() { at[id] = i }
+        let fresh = notes.filter { at[$0.id] == nil }
+        let kept = notes.filter { at[$0.id] != nil }.sorted { at[$0.id]! < at[$1.id]! }
+        return fresh + kept
+    }
+
+    /// a space's notes kept in this order (the others' order left as it was)
+    static func keep(_ notes: [Note]) {
+        let mine = Set(notes.map(\.id))
+        ids = notes.map(\.id) + ids.filter { !mine.contains($0) }
+    }
+}
+
 /// A column of dashes, the one marked long and strong, each easing to its length; a click picks one. Many:
 /// at most half the column is shown, the dashes beyond it fading out at its ends as a text's lines do, the
 /// shown part gliding to keep the one marked in its middle (the wheel moves it too).

@@ -67,6 +67,7 @@ Native Swift and AppKit. Runs on **macOS 13 Ventura or later**, on Apple silicon
 | ⇧⌘I | info |
 | ⇧↑ / ⇧↓ or ⌃Tab | the note before / next |
 | ⇧← / ⇧→ | the favourites / the other notes |
+| ⇧⌘↑ / ⇧⌘↓ | move the note up / down its column |
 | ↑ / ↓ | through the list |
 | ← / → | another space |
 | F / B / M / S | Feel / Body / Mind / Soul |
