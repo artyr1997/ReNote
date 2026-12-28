@@ -26,10 +26,13 @@
 ## What it does
 
 - **Four spaces**: Feel, Body, Mind and Soul: four rooms for notes, each the app's page (F, B, M, S).
-- **New notes**: NOVA (N) writes one right in the space shown.
-- **Favourites**: FAVO (⌘K) keeps a note down the left edge, wherever you are.
+- **Notes as tabs**: The favourites down the left edge, the space's other notes down the right, a dash each; ⇧↑ / ⇧↓ goes through them.
+- **New notes**: NOVA (⌘T or N) writes one right in the space shown.
+- **Favourites**: FAVO (⇧⌘D) keeps a note down the left edge, wherever you are.
+- **Full**: FULL (⇧⌘F) lays the note's text over the whole window; Esc brings the rest back.
+- **The list away**: ⌘H leaves the note alone: its title on top, its space's name at the foot.
 - **Highlights**: A passage marked with ⌘B.
-- **Search**: Through the space's notes; ⌘H puts the list away for a wider note.
+- **Search**: Through the space's notes (/ or ⌘F).
 - **Private**: The notes stay on this Mac, nowhere else.
 
 ## Part of re: space
@@ -57,23 +60,28 @@ Native Swift and AppKit. Runs on **macOS 13 Ventura or later**, on Apple silicon
 | Key | Does |
 | :--- | :--- |
 | ⌘N | new window |
-| ↑ / ↓ | select a note |
-| ← / → | another space |
-| N | new note in the space |
-| F / B / M / S | Feel / Body / Mind / Soul |
-| ⌘K | favourite |
+| ⌘T or N | new note in the space |
+| ⇧⌘D | favourite |
+| ⇧⌘F | full |
 | ⌘H | the notes list away / back |
+| ⇧⌘I | info |
+| ⇧↑ / ⇧↓ or ⌃Tab | the note before / next |
+| ⇧← / ⇧→ | the favourites / the other notes |
+| ↑ / ↓ | through the list |
+| ← / → | another space |
+| F / B / M / S | Feel / Body / Mind / Soul |
 | E / ↩ | edit |
 | / or ⌘F | search |
-| ⌫ | delete |
+| ⇧⌘⌫ or ⌫ | delete |
 
 **A note**
 
 | Key | Does |
 | :--- | :--- |
 | ⌘S | save |
-| Esc | back |
+| Esc | out of full, out of the writing |
 | ⌘B | highlight |
+| ⇧⌘↑ / ⇧⌘↓ | move the paragraph |
 | ⌘Z | undo |
 | ⇧⌘Z or ⌃Y | redo |
 

@@ -9,8 +9,6 @@ enum Corner { case topLeft, topRight, bottomLeft, bottomRight }
 enum Route {
     /// a space's page, a note in it chosen
     case space(String, Int64?)
-    /// a note on the whole page
-    case note(Int64)
 
     /// where a window opens: the space shown last
     static var start: Route { .space(lastSpace, nil) }
@@ -33,17 +31,14 @@ class Page: Flipped {
     /// the window became the one in use, or stopped being it
     func focusChanged(_ focused: Bool) {}
 
-    var wide: Bool { host?.wide ?? true }
     var W: CGFloat { bounds.width }
     var H: CGFloat { bounds.height }
-    /// a narrow window, taller than wide: one thing above another
-    var narrow: Bool { !wide && (W < 560 || W < H * 0.75) }
 
     /// whether something is being typed in (a line or a note's text)
     var typing: Bool { window?.firstResponder is NSTextView }
 
     func place(_ b: SideButton, _ c: Corner) { host?.place(b, c, in: self) }
-    /// the text alone: no side buttons round it (a note in full)
+    /// the text alone: no side buttons round it (FULL)
     var bare: Bool { false }
 }
 
@@ -169,7 +164,6 @@ final class Host: Flipped {
     private let strip = DragStrip()
     private var popup: Popup?
 
-    var wide: Bool { bounds.width >= 760 && bounds.height >= 560 }
     var focused = true
 
     var pinned = false { didSet { marks.pinned = pinned } }
@@ -194,7 +188,6 @@ final class Host: Flipped {
         let next: Page
         switch to {
         case .space(let element, let note): next = SpacePage(element: element, note: note); Route.lastSpace = element
-        case .note(let id): next = EditPage(note: id)
         }
         next.host = self
         page?.removeFromSuperview()
@@ -229,15 +222,14 @@ final class Host: Flipped {
     }
 
     private func layoutCorners() {
-        if let page { place(info, .bottomLeft, in: self); if page.bare { info.isHidden = true } }
+        if let page { place(info, .bottomLeft, in: self); info.isHidden = page.bare }
         strip.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 28)
         marks.frame = NSRect(x: 14, y: 14, width: 13, height: 40)
     }
 
-    /// a side button in its corner, as in every Re app (gone in a small window: the keys only)
+    /// a side button in its corner, as in every Re app
     func place(_ b: SideButton, _ c: Corner, in view: NSView) {
         let W = view.bounds.width, H = view.bounds.height
-        b.isHidden = !wide
         b.top = c == .topLeft || c == .topRight
         let h = b.intrinsicContentSize.height
         let left = c == .topLeft || c == .bottomLeft
@@ -294,21 +286,24 @@ final class Host: Flipped {
         if popupShown { return close() }
         let stats = Store.shared.stats()
         let shortcuts: [(String, String)] = [
-            ("⌘ + N", "New window"),
+            ("⌘ + N / ⌘ + W", "New window / Close it"),
+            ("⌘ + T, N", "New note in the space"),
+            ("⇧ + ⌘ + D", "Favourite note"),
+            ("⇧ + ⌘ + F", "Full / Esc back"),
+            ("⌘ + H", "Hide / show the notes list"),
+            ("⇧ + ⌘ + I", "Info"),
+            ("⇧ + ↑ / ↓, ⌃ + Tab", "Previous / next note"),
+            ("⇧ + ← / →", "Favourites / other notes"),
+            ("↑ / ↓", "Notes in the list"),
+            ("← / →", "Switch space"),
+            ("F / B / M / S", "Open Feel / Body / Mind / Soul"),
+            ("E / Enter", "Edit note"),
+            ("Esc", "Out of the writing"),
+            ("/, ⌘ + F", "Search"),
             ("⌘ + S", "Save"),
             ("⌘ + B", "Highlight selected text"),
-            ("⌘ + K", "Favourite note"),
-            ("Esc", "Back / Close"),
-            ("F / B / M / S", "Open Feel / Body / Mind / Soul"),
-            ("N", "New note in the space"),
-            ("⌘ + H", "Hide / show the notes"),
-            ("E / Enter", "Edit note"),
-            ("/", "Search"),
-            ("⌘ + F", "Search / Full mode while editing"),
-            ("↑ / ↓", "Navigate notes"),
-            ("← / →", "Switch space"),
-            ("Option + ← / →", "Switch space (full note)"),
-            ("Backspace", "Delete note"),
+            ("⇧ + ⌘ + ↑ / ↓", "Move the paragraph"),
+            ("⇧ + ⌘ + ⌫, Backspace", "Delete note"),
         ]
         var views: [NSView] = [heading("RE:NOTE"), divider()]
         views.append(contentsOf: counts(stats))

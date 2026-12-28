@@ -17,25 +17,24 @@ enum Render {
         }
         store.add(space: store.spaces[1].id, title: "Plan the week", body: "", createdAt: t, updatedAt: t)
 
-        let sizes: [(String, NSSize)] = [("wide", NSSize(width: 1440, height: 900)), ("small", NSSize(width: 640, height: 420))]
-        let routes: [(String, Route)] = [("space", .space("water", first)), ("note", .note(first))]
-        for (sizeName, size) in sizes {
-            for (name, route) in routes {
-                let w = NoteWindow(frame: NSRect(origin: .zero, size: size))
-                w.host.go(route)
-                shoot(w, "\(dir)/\(name)-\(sizeName).png")
-                if name == "space" && sizeName == "wide", let page = w.root.allSubviews.compactMap({ $0 as? SpacePage }).first {
-                    page.toggleList()
-                    shoot(w, "\(dir)/space-nolist-\(sizeName).png")
-                    page.toggleList()
-                }
-                if name == "space" && sizeName == "wide" {
-                    w.host.showInfo()
-                    shoot(w, "\(dir)/info-\(sizeName).png")
-                    w.host.close()
-                }
-            }
+        // the favourites kept on this Mac put back after
+        let kept = Favourites.ids
+        defer { Favourites.ids = kept }
+        Favourites.ids = [first]
+        let w = NoteWindow(frame: NSRect(origin: .zero, size: NSSize(width: 1440, height: 900)))
+        w.host.go(.space("water", first))
+        shoot(w, "\(dir)/space.png")
+        if let page = w.root.allSubviews.compactMap({ $0 as? SpacePage }).first {
+            page.toggleList()
+            shoot(w, "\(dir)/space-nolist.png")
+            page.toggleList()
+            page.toggleWhole()
+            shoot(w, "\(dir)/space-full.png")
+            page.toggleWhole()
         }
+        w.host.showInfo()
+        shoot(w, "\(dir)/info.png")
+        w.host.close()
         try? FileManager.default.removeItem(atPath: db)
     }
 

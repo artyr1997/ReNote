@@ -1,9 +1,8 @@
 import AppKit
 
-// The two widgets beside a note (a space's page, a note's own page), on the side buttons' columns as ReSurf's
-// tabs and ReTerm's dashes: on the left the favourite notes (⌘K makes the one written in a favourite, or not),
-// a dash each, the one open long; on the right the note's parts (its paragraphs, or its lines when it has no
-// paragraphs), a dash each, the one in sight long, a click glides the note there.
+// The two widgets beside a note, on the side buttons' columns as ReSurf's tabs and ReTerm's dashes: on the left
+// the favourite notes (⇧⌘D makes the one written in a favourite, or not), on the right the space's other notes,
+// a dash each, the one open long; a click opens it.
 
 /// the favourite notes, kept between launches, the same in every window
 enum Favourites {
@@ -173,7 +172,7 @@ class DashColumn: Flipped, HintShaped {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// A note's parts, as the right column has them: its paragraphs (lines with words after a blank one), or each
+/// A note's parts (⇧⌘↑ / ⇧⌘↓ moves them): its paragraphs (lines with words after a blank one), or each
 /// line when it has fewer than two; each part's range, from its first word to the end of its last line.
 func noteParts(_ s: NSString) -> [NSRange] {
     var lines: [(range: NSRange, blank: Bool)] = []
@@ -218,125 +217,31 @@ extension NoteText {
     }
 }
 
-/// The note's parts down the right column: a dash for each paragraph (or line, when it has no paragraphs),
-/// the one in sight long; a click glides the note to it.
-final class PartsColumn: DashColumn {
-    weak var text: NoteText? {
+/// The space's other notes down the right column (the favourites are down the left one), as ReSurf's other
+/// tabs: a dash each, the one open long; a click opens it.
+final class NotesColumn: DashColumn {
+    var notes: [Note] = []
+    /// the note open now
+    var current: Int64? { didSet { marked = notes.firstIndex { $0.id == current } } }
+    var open: ((Note) -> Void)?
+    var shown = true { didSet { isHidden = !shown || words.isEmpty } }
+
+    override var words: [String] {
         didSet {
-            NotificationCenter.default.removeObserver(self)
-            guard let text, let clip = text.enclosingScrollView?.contentView else { return }
-            clip.postsBoundsChangedNotifications = true
-            NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: clip)
-            NotificationCenter.default.addObserver(self, selector: #selector(edited), name: NSTextStorage.didProcessEditingNotification, object: text.textStorage)
-            refresh()
+            isHidden = !shown || words.isEmpty
+            marked = notes.firstIndex { $0.id == current }
         }
     }
-    /// where each part starts in the note (its y)
-    private var tops: [CGFloat] = []
-    /// the one clicked, and where that left the note: it stays marked till scrolled elsewhere
-    private var picked: (index: Int, y: CGFloat)?
-    private var glide: Timer?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        pick = { [weak self] i in self?.go(i) }
+        pick = { [weak self] i in
+            guard let self, i < self.notes.count else { return }
+            self.open?(self.notes[i])
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    @objc private func edited() { refreshSoon() }
-
-    /// read anew a moment after the last change (typing, the window resized), once
-    private var soon: DispatchWorkItem?
-    func refreshSoon() {
-        soon?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.refresh() }
-        soon = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
-    }
-
-    /// the parts read anew
-    func refresh() {
-        guard let t = text, let storage = t.textStorage, let layout = t.layoutManager, let container = t.textContainer else {
-            tops = []; words = []; return
-        }
-        let s = storage.string as NSString
-        // its lines, each with where it starts
-        var lines: [(start: Int, text: String)] = []
-        s.enumerateSubstrings(in: NSRange(location: 0, length: s.length), options: [.byParagraphs, .substringNotRequired]) { _, r, _, _ in
-            lines.append((r.location, s.substring(with: r)))
-        }
-        let blank = { (l: String) in l.trimmingCharacters(in: .whitespaces).isEmpty }
-        // paragraphs: a line with words after a blank one (or the first)
-        var starts: [(Int, String)] = []
-        var before = true
-        for l in lines {
-            if blank(l.text) { before = true; continue }
-            if before { starts.append((l.start, l.text)) }
-            before = false
-        }
-        // no paragraphs: each line
-        if starts.count < 2 { starts = lines.filter { !blank($0.text) }.map { ($0.start, $0.text) } }
-        guard starts.count >= 2 else { tops = []; words = []; isHidden = true; return }
-        layout.ensureLayout(for: container)
-        let origin = t.textContainerOrigin.y
-        tops = starts.map { start, _ in
-            let g = layout.glyphIndexForCharacter(at: start)
-            return layout.lineFragmentRect(forGlyphAt: g, effectiveRange: nil).minY + origin
-        }
-        words = starts.map { _, w in
-            let clean = w.replacingOccurrences(of: "\u{FFFC}", with: "").trimmingCharacters(in: .whitespaces)
-            return String((clean.isEmpty ? "Drawing" : clean).prefix(60))
-        }
-        isHidden = !shown
-        scrolled()
-    }
-
-    /// whether the page wants it (a wide window, a note shown)
-    var shown = true { didSet { isHidden = !shown || tops.count < 2 } }
-
-    @objc private func scrolled() {
-        guard let t = text, let clip = t.enclosingScrollView?.contentView else { return }
-        let seen = clip.bounds
-        var now: Int?
-        if let p = picked, p.index < tops.count, glide != nil || abs(seen.minY - p.y) < 2 {
-            now = p.index
-        } else {
-            picked = nil
-            if seen.maxY >= t.frame.height - 2 && seen.minY > 0 {
-                now = tops.indices.last
-            } else {
-                now = tops.lastIndex { $0 <= seen.minY + 24 } ?? (tops.isEmpty ? nil : 0)
-            }
-        }
-        marked = now
-    }
-
-    /// to a part, gliding, slow at both ends
-    private func go(_ i: Int) {
-        guard let t = text, let scroll = t.enclosingScrollView, i < tops.count else { return }
-        let clip = scroll.contentView
-        let y = max(0, min(tops[i] - 8, t.frame.height - scroll.contentSize.height))
-        picked = (i, y)
-        marked = i
-        glide?.invalidate()
-        let from = clip.bounds.minY
-        let start = CACurrentMediaTime(), length = 0.45
-        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] timer in
-            let k = min(1, (CACurrentMediaTime() - start) / length)
-            let e = k < 0.5 ? 4 * k * k * k : 1 - pow(-2 * k + 2, 3) / 2
-            clip.scroll(to: NSPoint(x: 0, y: from + (y - from) * CGFloat(e)))
-            scroll.reflectScrolledClipView(clip)
-            guard k >= 1 else { return }
-            timer.invalidate()
-            guard let self else { return }
-            self.glide = nil
-            self.picked = (i, clip.bounds.minY)
-            self.scrolled()
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        glide = timer
-    }
 }
 
 /// The favourite notes down the left column: a dash each, the one open long; a click opens it.
@@ -391,12 +296,9 @@ final class FavouritesColumn: DashColumn {
 }
 
 /// where the two stand: on the side buttons' columns, between their top and bottom buttons
-func placeWidgets(_ favourites: NSView, _ parts: NSView, _ W: CGFloat, _ H: CGFloat) {
+func placeWidgets(_ favourites: NSView, _ others: NSView, _ W: CGFloat, _ H: CGFloat) {
     let colTop = Spacing.innerTop(H) + 135
     let h = max(0, H - 2 * colTop)
     favourites.frame = Spacing.side(NSRect(x: Spacing.column(W) - 29, y: colTop, width: 58, height: h), W)
-    parts.frame = Spacing.side(NSRect(x: W - Spacing.column(W) - 29, y: colTop, width: 58, height: h), W)
-    // the note laid out anew with the window: where its parts stand, read again once the window stands still
-    // (not at each step of its gliding: the app must answer the tiling at once)
-    (parts as? PartsColumn)?.refreshSoon()
+    others.frame = Spacing.side(NSRect(x: W - Spacing.column(W) - 29, y: colTop, width: 58, height: h), W)
 }

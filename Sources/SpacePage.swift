@@ -1,10 +1,11 @@
 import AppKit
 
-// A space, the app's page: its shape with its name on the left, its notes under it (a search over them on
-// top), and the note chosen on the right, written in right there. FAVO top left (the note a favourite, ⌘K),
-// NOVA top right (a new note right here, in this space), FULL bottom right (the note on the whole page), INFO
-// bottom left. ⌘H: the shape and the list away, the note wider. A small window: no shape, the list and the
-// note side by side.
+// A space, the app's page, its notes as a browser's tabs (ReSurf's, ReTerm's): its shape with its name on the
+// left, its notes under it (a search over them on top), and the note chosen on the right, written in right
+// there. FAVO top left (the note a favourite, ⇧⌘D), NOVA top right (a new note right here, ⌘T), FULL bottom
+// right (the note's text over the whole window, Esc back), INFO bottom left. Down the left column the
+// favourite notes, down the right the space's other notes, a dash each. ⌘H: the shape and the list away, the
+// note's title on the title's line, its space's name on the line at the foot.
 
 final class SpacePage: Page {
     private let space: Space?
@@ -15,7 +16,8 @@ final class SpacePage: Page {
     private let nova = SideButton("NOVA") {}
     private let full = SideButton("FULL", as: "FULL NOTE") {}
     private let shape: BigShape
-    private let compactTitle: NSTextField
+    /// ⌘H: the space's name, on the line at the foot
+    private let footName: NSTextField
     private let search = Field(size: 18, align: .center)
     private let list = NotesList()
     private let listScroll = FadeScroll()
@@ -24,40 +26,35 @@ final class SpacePage: Page {
     private let body: NoteText
 
     private var saving: DispatchWorkItem?
-    /// the favourite notes (left) and the note's parts (right), on the side buttons' columns
+    /// the favourite notes (left) and the space's other notes (right), on the side buttons' columns
     private let favs = FavouritesColumn()
-    private let parts = PartsColumn()
+    private let others = NotesColumn()
+    /// FULL: the note's text alone, over the whole window
+    private(set) var whole = false
 
     init(element: String, note: Int64?) {
         space = Store.shared.space(element)
         shape = BigShape(element: element, name: space?.english.uppercased() ?? "")
-        compactTitle = label(space?.english.uppercased() ?? "", Fonts.buttons(12), NSColor(white: 1, alpha: 0.48), kern: 3.6, align: .center)
+        footName = label(space?.english.uppercased() ?? "", Fonts.buttons(12), NSColor(white: 1, alpha: 0.48), kern: 3.6, align: .center)
         (bodyScroll, body) = NoteText.make()
         super.init(frame: .zero)
         active = note
 
         favo.action = { [weak self] in self?.toggleFavourite() }
-        favo.title = "Favourite (⌘K)"
+        favo.title = "Favourite (⇧⌘D)"
         nova.action = { [weak self] in self?.newNote() }
-        nova.title = "New note (N)"
-        full.action = { [weak self] in
-            guard let self, let id = self.active else { return }
-            self.host?.go(.note(id))
-        }
-        full.title = "Full note (⌘F)"
+        nova.title = "New note (⌘T)"
+        full.action = { [weak self] in self?.toggleWhole() }
+        full.title = "Full (⇧⌘F)"
 
         addSubview(shape)
-        addSubview(compactTitle)
+        addSubview(footName)
         search.placeholder = "Search"
         search.toolTip = "Search (/)"
         search.onChange = { [weak self] in self?.refreshList() }
         addSubview(search)
         listScroll.documentView = list
-        list.pick = { [weak self] id in
-            guard let self else { return }
-            // a narrow window has the list alone: the note opens on its own page
-            if self.narrow { self.flush(); self.host?.go(.note(id)) } else { self.select(id) }
-        }
+        list.pick = { [weak self] id in self?.select(id) }
         addSubview(listScroll)
 
         title.placeholder = "Title"
@@ -74,19 +71,12 @@ final class SpacePage: Page {
         addSubview(bodyScroll)
         [favo, nova, full].forEach(addSubview)
         addSubview(favs)
-        addSubview(parts)
-        parts.text = body
-        favs.open = { [weak self] note in
-            guard let self else { return }
-            if note.spaceId == self.space?.id {
-                if self.narrow { self.flush(); self.host?.go(.note(note.id)) } else { self.select(note.id); self.list.reveal(note.id) }
-            } else if let other = Store.shared.space(id: note.spaceId) {
-                self.flush()
-                self.host?.go(.space(other.element, note.id))
-            }
-        }
-        Hints.mark(favs, "Favourites", "A dash for each favourite note, the one open longer. A click opens it; ⌘K makes the note a favourite, or not.")
-        Hints.mark(parts, "Parts", "A dash for each paragraph of the note, the one in sight longer. A click goes there.")
+        addSubview(others)
+        favs.open = { [weak self] note in self?.open(note) }
+        others.open = { [weak self] note in self?.open(note) }
+        Hints.mark(favs, "Favourites", "A dash for each favourite note, the one open longer. A click opens it; ⇧⌘D makes the note a favourite, or not.")
+        Hints.mark(others, "Notes", "A dash for each of the space's other notes, the one open longer. A click opens it.")
+        NotificationCenter.default.addObserver(self, selector: #selector(favouritesChanged), name: Favourites.changed, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -96,9 +86,7 @@ final class SpacePage: Page {
         let initial = notes.first { $0.id == active } ?? notes.first
         active = nil
         if let initial { show(initial) }
-        body.disabled = notes.isEmpty
-        title.isEnabled = !notes.isEmpty
-        title.alphaValue = notes.isEmpty ? 0.3 : 1
+        enable()
         refreshList()
     }
 
@@ -107,7 +95,13 @@ final class SpacePage: Page {
         dropIfEmpty()
     }
 
-    /// ⌘H: the shape and the list away (the note wider), or back; kept
+    private func enable() {
+        body.disabled = notes.isEmpty
+        title.isEnabled = !notes.isEmpty
+        title.alphaValue = notes.isEmpty ? 0.3 : 1
+    }
+
+    /// ⌘H: the shape and the list away, or back; kept
     static var listHidden: Bool {
         get { UserDefaults.standard.bool(forKey: "notesListHidden") }
         set { UserDefaults.standard.set(newValue, forKey: "notesListHidden") }
@@ -118,7 +112,18 @@ final class SpacePage: Page {
         needsLayout = true
     }
 
-    /// NOVA, N: a new note right here, in this space, its title to write
+    /// FULL, ⇧⌘F: the note's text over the whole window, nothing else; again (or Esc) back
+    func toggleWhole() {
+        guard whole || active != nil else { return }
+        whole.toggle()
+        needsLayout = true
+        host?.needsLayout = true
+        if whole, !typing { body.focusAtEnd() }
+    }
+
+    override var bare: Bool { whole }
+
+    /// NOVA, ⌘T, N: a new note right here, in this space, its title to write
     private func newNote() {
         guard let space else { return }
         flush()
@@ -127,13 +132,10 @@ final class SpacePage: Page {
         let t = now()
         let id = Store.shared.add(space: space.id, title: "", body: "", createdAt: t, updatedAt: t)
         reload()
-        if narrow { host?.go(.note(id)); return }
         if let note = notes.first(where: { $0.id == id }) { show(note) }
-        body.disabled = false
-        title.isEnabled = true
-        title.alphaValue = 1
+        enable()
         list.reveal(id)
-        title.focus()
+        if whole { body.focusAtEnd() } else { title.focus() }
     }
 
     /// a note left with nothing in it (a new one never written in) goes
@@ -142,14 +144,19 @@ final class SpacePage: Page {
               body.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         Store.shared.delete(id)
         notes.removeAll { $0.id == id }
+        if Favourites.contains(id) { Favourites.toggle(id) }
     }
 
-    /// FAVO, ⌘K: the note a favourite, or not
+    /// FAVO, ⇧⌘D: the note a favourite, or not
     private func toggleFavourite() {
         guard let id = active else { return }
         flush()
         Favourites.toggle(id)
-        favo.chosen = Favourites.contains(id)
+    }
+
+    @objc private func favouritesChanged() {
+        favo.chosen = active.map(Favourites.contains) ?? false
+        refreshOthers()
     }
 
     private func reload() {
@@ -163,14 +170,25 @@ final class SpacePage: Page {
         return notes.filter { $0.title.lowercased().contains(q) || withoutDrawings($0.body).lowercased().contains(q) }
     }
 
+    private func name(_ n: Note) -> String {
+        let t = n.id == active ? title.stringValue : n.title
+        return t.isEmpty ? "Untitled" : t
+    }
+
     private func refreshList() {
-        list.rows = filtered.map { n in
-            (n.id, (n.id == active ? title.stringValue : n.title).isEmpty ? "Untitled" : (n.id == active ? title.stringValue : n.title))
-        }
+        list.rows = filtered.map { ($0.id, name($0)) }
         list.active = active
         list.empty = notes.isEmpty || filtered.isEmpty
-        full.isHidden = active == nil || !wide
+        refreshOthers()
         needsLayout = true
+    }
+
+    /// the right column: the space's notes, the favourites left out (they are down the left one)
+    private func refreshOthers() {
+        let ids = Set(Favourites.ids)
+        others.notes = notes.filter { !ids.contains($0.id) }
+        others.words = others.notes.map(name)
+        others.current = active
     }
 
     // ── the note chosen ──
@@ -188,7 +206,17 @@ final class SpacePage: Page {
         guard id != active, let note = notes.first(where: { $0.id == id }) else { return }
         flush()
         dropIfEmpty()
-        show(notes.first { $0.id == note.id } ?? note)
+        show(note)
+        list.reveal(id)
+    }
+
+    /// a note from a column: here, or its own space
+    private func open(_ note: Note) {
+        if note.spaceId == space?.id { select(note.id) }
+        else if let other = Store.shared.space(id: note.spaceId) {
+            flush()
+            host?.go(.space(other.element, note.id))
+        }
     }
 
     /// written shortly after a change
@@ -233,13 +261,28 @@ final class SpacePage: Page {
         refreshList()
     }
 
+    /// ↑ / ↓: through the list (what the search found)
     private func selectRelative(_ delta: Int) {
         let rows = filtered
         guard !rows.isEmpty else { return }
         let i = rows.firstIndex { $0.id == active }
         let next = i.map { ($0 + delta + rows.count) % rows.count } ?? (delta > 0 ? 0 : rows.count - 1)
         select(rows[next].id)
-        list.reveal(rows[next].id)
+    }
+
+    /// ⇧↑ / ⇧↓, ⌃Tab: through the tabs, the favourites then the space's others, round
+    private func cycle(_ delta: Int) {
+        let all = favs.notes + others.notes
+        guard !all.isEmpty else { return }
+        let i = all.firstIndex { $0.id == active }
+        let next = i.map { ($0 + delta + all.count) % all.count } ?? (delta > 0 ? 0 : all.count - 1)
+        open(all[next])
+    }
+
+    /// ⇧← / ⇧→: to the favourites' column, or the others'
+    private func toColumn(favourites: Bool) {
+        let column = favourites ? favs.notes : others.notes
+        if let first = column.first, !column.contains(where: { $0.id == active }) { open(first) }
     }
 
     private func switchSpace(_ delta: Int) {
@@ -272,25 +315,40 @@ final class SpacePage: Page {
         saving?.cancel()
         saving = nil
         Store.shared.delete(id)
+        if Favourites.contains(id) { Favourites.toggle(id) }
         active = nil
         title.stringValue = ""
         body.load("")
+        if whole { whole = false; host?.needsLayout = true }
         appear()
     }
 
-    // ── keys ──
+    // ── keys: as ReSurf's and ReTerm's, the notes its tabs ──
 
     override func key(_ e: NSEvent) -> Bool {
         let mods = e.modifierFlags.intersection([.command, .control, .option, .shift])
-        if mods == .command && e.keyCode == 1 { saveNow(); return true }            // ⌘S
-        if mods == .command && e.keyCode == 40 { toggleFavourite(); return true }         // ⌘K
-        if mods == .command && e.keyCode == 4 { toggleList(); return true }               // ⌘H
-        if e.keyCode == 53 {                                                               // Esc: out of the writing
+        let cmd: NSEvent.ModifierFlags = .command, cmdShift: NSEvent.ModifierFlags = [.command, .shift]
+        switch (mods, e.keyCode) {
+        case (cmd, 1): saveNow(); return true                                 // ⌘S
+        case (cmd, 17): newNote(); return true                                // ⌘T
+        case (cmdShift, 2): toggleFavourite(); return true                    // ⇧⌘D
+        case (cmdShift, 3): toggleWhole(); return true                        // ⇧⌘F
+        case (cmdShift, 34): host?.showInfo(); return true                    // ⇧⌘I
+        case (cmdShift, 51): if active != nil { confirmDelete() }; return true // ⇧⌘⌫
+        case (cmd, 4): if !whole { toggleList() }; return true                // ⌘H
+        case (.control, 48): cycle(1); return true                            // ⌃Tab
+        case ([.control, .shift], 48): cycle(-1); return true                 // ⌃⇧Tab
+        default: break
+        }
+        if e.keyCode == 53 {                                                   // Esc: out of FULL, out of the writing
+            if whole { toggleWhole(); return true }
             if typing { window?.makeFirstResponder(self); return true }
             return false
         }
-        if mods == .command && e.keyCode == 3 {                                            // ⌘F
-            if body.editing, let id = active { host?.go(.note(id)) } else { search.focus() }
+        if mods == .command && e.keyCode == 3 {                                // ⌘F: the search (the list back)
+            if whole { toggleWhole() }
+            if Self.listHidden { toggleList() }
+            search.focus()
             return true
         }
         // in the search: the arrows move through what it found, Enter writes in the one chosen
@@ -298,29 +356,38 @@ final class SpacePage: Page {
             switch e.keyCode {
             case 125: selectRelative(1); return true
             case 126: selectRelative(-1); return true
-            case 36, 76:
-                if let id = active { if narrow { flush(); host?.go(.note(id)) } else { body.focusAtEnd() } }
-                return true
+            case 36, 76: if active != nil { body.focusAtEnd() }; return true
             default: return false
             }
         }
-        if typing || !mods.isEmpty { return false }
+        if typing { return false }
+        if mods == .shift {
+            switch e.keyCode {
+            case 126: cycle(-1)                                                // ⇧↑
+            case 125: cycle(1)                                                 // ⇧↓
+            case 123: toColumn(favourites: !Arrange.sidesTraded)               // ⇧←
+            case 124: toColumn(favourites: Arrange.sidesTraded)                // ⇧→
+            default: return false
+            }
+            return true
+        }
+        guard mods.isEmpty else { return false }
         switch e.keyCode {
-        case 45: newNote()                                                                  // N
+        case 45: newNote()                                                     // N
         // F / B / M / S: Feel, Body, Mind, Soul (the keys where they are, whatever the keyboard's letters)
         case 3: host?.go(.space("water", nil))
         case 11: host?.go(.space("earth", nil))
         case 46: host?.go(.space("fire", nil))
         case 1: host?.go(.space("air", nil))
-        case 14, 36, 76:                                                                    // E / Enter
-            guard let id = active else { return false }
-            if narrow { flush(); host?.go(.note(id)) } else { body.focusAtEnd() }
-        case 44: search.focus()                                                             // /
+        case 14, 36, 76:                                                       // E / Enter
+            guard active != nil else { return false }
+            body.focusAtEnd()
+        case 44: if Self.listHidden { toggleList() }; search.focus()           // /
         case 125: selectRelative(1)
         case 126: selectRelative(-1)
         case 123: switchSpace(-1)
         case 124: switchSpace(1)
-        case 51, 117: if active != nil { confirmDelete() } else { return false }           // Backspace
+        case 51, 117: if active != nil { confirmDelete() } else { return false } // Backspace
         default: return false
         }
         return true
@@ -331,64 +398,53 @@ final class SpacePage: Page {
     override func layout() {
         super.layout()
         place(favo, .topLeft)
-        favo.isHidden = favo.isHidden || active == nil
         place(nova, .topRight)
         place(full, .bottomRight)
-        full.isHidden = active == nil || !wide
-        shape.isHidden = !wide
-        compactTitle.isHidden = wide
+        favo.isHidden = whole || active == nil
+        full.isHidden = whole || active == nil
+        nova.isHidden = whole
+        full.chosen = whole
 
-        if wide {
+        let away = Self.listHidden
+        let top = Spacing.innerTop(H)
+        if whole {
+            // FULL: the text over the whole window, nothing else
+            [shape, search, listScroll, title, footName].forEach { $0.isHidden = true }
+            bodyScroll.frame = NSRect(x: 40, y: 40, width: max(0, W - 80), height: max(0, H - 80))
+        } else if away {
+            // ⌘H: the title on the title's line, the text where what is shown stands, the space's name at the foot
+            [shape, search, listScroll].forEach { $0.isHidden = true }
+            title.isHidden = false
+            footName.isHidden = false
+            let c = Spacing.content(W, H)
+            title.frame = NSRect(x: c.minX, y: Spacing.titleLine(H) - 16, width: c.width, height: 32)
+            footName.frame = NSRect(x: c.minX, y: Spacing.footLine(H) - 9, width: c.width, height: 18)
+            bodyScroll.frame = c
+        } else {
+            [shape, search, listScroll, title].forEach { $0.isHidden = false }
+            footName.isHidden = true
             let x = W * 0.28125 - 181.5
-            let top = Spacing.innerTop(H)
             shape.frame = NSRect(x: x, y: top, width: 398, height: 320)
-            search.alignment = .center
             let left = NSRect(x: x, y: top + 264 + 24, width: 398, height: max(0, H - top * 2 - 264 - 24))
             search.frame = NSRect(x: left.minX, y: left.minY, width: left.width, height: 32)
             listScroll.frame = NSRect(x: left.minX + 112, y: left.minY + 32 + 32, width: left.width - 112, height: max(0, left.height - 64))
-            // ⌘H: the note from where the shape stood to where it ends
-            let right = Self.listHidden ? NSRect(x: x, y: top, width: W * 0.71875 + 181.5 - x, height: max(0, H - top * 2))
-                                        : NSRect(x: W * 0.5, y: top, width: W * 0.21875 + 181.5, height: max(0, H - top * 2))
+            let right = NSRect(x: W * 0.5, y: top, width: W * 0.21875 + 181.5, height: max(0, H - top * 2))
             title.frame = NSRect(x: right.minX + 24, y: right.minY, width: right.width - 48, height: 32)
             bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 56, width: right.width - 48, height: max(0, right.height - 56))
-        } else {
-            compactTitle.frame = NSRect(x: 0, y: 16, width: W, height: 18)
-            search.alignment = .left
-            let left = NSRect(x: 36, y: 48, width: W * 0.34, height: max(0, H - 48 - 44))
-            search.frame = NSRect(x: left.minX + 8, y: left.minY, width: left.width - 8, height: 32)
-            listScroll.frame = NSRect(x: left.minX, y: left.minY + 32 + 16, width: left.width, height: max(0, left.height - 48))
-            let rx: CGFloat = Self.listHidden ? 36 : 36 + W * 0.34 + 12
-            let right = NSRect(x: rx, y: 48, width: max(0, W - rx - 24), height: max(0, H - 48 - 44))
-            title.frame = NSRect(x: right.minX + 24, y: right.minY, width: right.width - 48, height: 28)
-            bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 40, width: right.width - 48, height: max(0, right.height - 40))
-        }
-        // ⌘H: no shape, no list (not in a narrow window, the list alone there)
-        let away = Self.listHidden && !narrow
-        if away { [shape, search, listScroll].forEach { $0.isHidden = true } } else { search.isHidden = false; listScroll.isHidden = false }
-        // narrow: the list alone, the whole width
-        title.isHidden = narrow
-        bodyScroll.isHidden = narrow
-        if narrow {
-            let left = NSRect(x: 36, y: 48, width: max(0, W - 36 - 24), height: max(0, H - 48 - 44))
-            search.frame = NSRect(x: left.minX + 8, y: left.minY, width: left.width - 8, height: 32)
-            listScroll.frame = NSRect(x: left.minX, y: left.minY + 32 + 16, width: left.width, height: max(0, left.height - 48))
-        }
-        // the sides traded (Arrange): the list on the right, the note on the left, each side moved as one
-        // (what is in it stands as it did, the list under the figure as before)
-        if Arrange.sidesTraded {
-            let listSide: [NSView] = wide ? [shape, search, listScroll] : [search, listScroll]
-            let noteSide: [NSView] = [title, bodyScroll]
-            for group in [listSide, noteSide] {
-                let whole = group.map(\.frame).reduce(group[0].frame) { $0.union($1) }
-                let dx = Spacing.side(whole, W).minX - whole.minX
-                for v in group { v.frame = v.frame.offsetBy(dx: dx, dy: 0) }
+            // the sides traded (Arrange): the list on the right, the note on the left, each side moved as one
+            if Arrange.sidesTraded {
+                for group in [[shape, search, listScroll], [title, bodyScroll]] as [[NSView]] {
+                    let whole = group.map(\.frame).reduce(group[0].frame) { $0.union($1) }
+                    let dx = Spacing.side(whole, W).minX - whole.minX
+                    for v in group { v.frame = v.frame.offsetBy(dx: dx, dy: 0) }
+                }
             }
         }
         list.frame.size.width = listScroll.contentSize.width
         list.layoutRows()
-        placeWidgets(favs, parts, W, H)
-        favs.shown = wide && !narrow
-        parts.shown = wide && !narrow && active != nil
+        placeWidgets(favs, others, W, H)
+        favs.shown = !whole
+        others.shown = !whole
     }
 }
 
