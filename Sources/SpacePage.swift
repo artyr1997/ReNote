@@ -20,6 +20,8 @@ final class SpacePage: Page {
     private let search = Field(size: 18, align: .center)
     private let list = NotesList()
     private let listScroll = FadeScroll()
+    /// the line between the notes and the note: left of the middle until it is moved, the note the larger
+    private let columnLine = ColumnLine(key: "columnLine", plain: 0.38)
     private let title = Field(size: 18, align: .center)
     private let bodyScroll: FadeScroll
     private let body: NoteText
@@ -55,6 +57,8 @@ final class SpacePage: Page {
         listScroll.documentView = list
         list.pick = { [weak self] id in self?.pick(id) }
         addSubview(listScroll)
+        columnLine.onMove = { [weak self] in self?.needsLayout = true }
+        addSubview(columnLine)
 
         title.placeholder = "Title"
         title.placeholderAlpha = 0.25
@@ -370,6 +374,9 @@ final class SpacePage: Page {
         case (cmdShift, 34): host?.showInfo(); return true                    // ⇧⌘I
         case (cmdShift, 51): if active != nil { confirmDelete() }; return true // ⇧⌘⌫
         case (cmd, 4): if !whole { toggleList() }; return true                // ⌘H
+        case ([.control, .shift], 123), ([.control, .shift], 124):            // ⌃⇧← / ⌃⇧→: the line moved
+            if !columnLine.isHidden { columnLine.nudge(e.keyCode == 123 ? -1 : 1) }
+            return true
         case (.control, 48): cycle(1); return true                            // ⌃Tab
         case ([.control, .shift], 48): cycle(-1); return true                 // ⌃⇧Tab
         default: break
@@ -446,6 +453,7 @@ final class SpacePage: Page {
 
         let away = Self.listHidden
         let top = Spacing.innerTop(H)
+        columnLine.isHidden = whole || away
         if whole || away {
             // FULL: the text across the whole window; ⌘H: in the middle, as wide as it stood beside the list.
             // Either way the note's title on the title's line, its space's name on the line at the foot
@@ -459,21 +467,25 @@ final class SpacePage: Page {
             bodyScroll.frame = c
         } else {
             [search, listScroll, title, footName].forEach { $0.isHidden = false }
-            let x = wide ? W * 0.28125 - 181.5 : 40 - 112
             // the search in the header, across the middle
             search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: Spacing.titleLine(H) - 16, width: min(400, W - 80), height: 32)
-            listScroll.frame = NSRect(x: x + 112, y: top, width: wide ? 398 - 112 : W * 0.3 - 40, height: max(0, H - top * 2))
-            // a small window: the list on the left third, the note beside it to the edge
-            let right = wide ? NSRect(x: W * 0.5, y: top, width: W * 0.21875 + 181.5, height: max(0, H - top * 2))
-                             : NSRect(x: W * 0.36, y: top, width: W * 0.64 - 16, height: max(0, H - top * 2))
-            title.frame = NSRect(x: right.minX + 24, y: right.minY, width: right.width - 48, height: 32)
-            bodyScroll.frame = NSRect(x: right.minX + 24, y: right.minY + 56, width: right.width - 48, height: max(0, right.height - 56))
-            // the sides traded (Arrange): the list on the right, the note on the left, each side moved as one
+            // the notes from the side column's dashes to the line, the note from the line to the other side's, each
+            // as far from the line as from its edge (a small window: from the window's edges)
+            let edge = wide ? Spacing.column(W) + 29 : 24
+            let gap = wide ? max(28, (W / 2 - edge) * 0.1) : 16
+            let h = max(0, H - top * 2)
+            columnLine.mirrored = Arrange.sidesTraded
+            let line = columnLine.x(W, from: edge, to: W - edge, least: 2 * gap + 120)
+            let left = max(0, line - edge - 2 * gap), right = max(0, W - edge - line - 2 * gap)
+            // the names drawn 8 in from the list's frame
+            listScroll.frame = NSRect(x: edge + gap - 8, y: top, width: left + 16, height: h)
+            title.frame = NSRect(x: line + gap, y: top, width: right, height: 32)
+            bodyScroll.frame = NSRect(x: line + gap, y: top + 56, width: right, height: max(0, h - 56))
+            columnLine.place(x: line, top: top, height: h)
+            // the sides traded (Arrange): the list on the right, the note on the left, the line between them
             if Arrange.sidesTraded {
-                for group in [[listScroll], [title, bodyScroll]] as [[NSView]] {
-                    let whole = group.map(\.frame).reduce(group[0].frame) { $0.union($1) }
-                    let dx = Spacing.side(whole, W).minX - whole.minX
-                    for v in group { v.frame = v.frame.offsetBy(dx: dx, dy: 0) }
+                for v in [listScroll, title, bodyScroll, columnLine] as [NSView] {
+                    v.frame.origin.x = W - v.frame.maxX
                 }
             }
         }
