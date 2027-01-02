@@ -456,7 +456,8 @@ final class SpacePage: Page {
         // what is shown well clear of the title's line (a small window's too)
         // (with the list; the list hidden or FULL, the title alone on its line: the text as far under it as it is
         // from the window's top, and as far above the foot's line)
-        let top = whole || Self.listHidden ? Spacing.innerTop(H) : max(Spacing.innerTop(H), Spacing.band(H) + 48)
+        // (half as far from the title as the title is from the top)
+        let top = whole || Self.listHidden ? 1.5 * Spacing.band(H) + 8 : max(Spacing.innerTop(H), Spacing.band(H) + 48)
         columnLine.isHidden = whole || away
         if whole || away {
             // FULL: the text across the whole window, the note's title on the title's line, the space's name on
