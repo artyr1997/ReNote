@@ -35,7 +35,8 @@ final class SpacePage: Page {
 
     init(element: String, note: Int64?) {
         space = Store.shared.space(element)
-        footName = label(space?.english.uppercased() ?? "", Fonts.buttons(12), NSColor(white: 1, alpha: 0.48), kern: 3.6, align: .center)
+        // the space's name at the top, as a title is written (its letters, size and ink)
+        footName = label(space?.english ?? "", Fonts.words(18), Ink.text, align: .center)
         (bodyScroll, body) = NoteText.make()
         super.init(frame: .zero)
         active = note
@@ -456,19 +457,20 @@ final class SpacePage: Page {
         columnLine.isHidden = whole || away
         if whole || away {
             // FULL: the text across the whole window; ⌘H: in the middle, as wide as it stood beside the list.
-            // Either way the note's title on the title's line, its space's name on the line at the foot
+            // Either way the space's name on the title's line, the note's title under it where the text begins
+            // (as beside the list), the text under that
             [search, listScroll].forEach { $0.isHidden = true }
             title.isHidden = false
             footName.isHidden = false
             let x = W * 0.28125 - 181.5
             let c = whole || !wide ? NSRect(x: 40, y: top, width: max(0, W - 80), height: max(0, H - top * 2))
                           : NSRect(x: x, y: top, width: W * 0.71875 + 181.5 - x, height: max(0, H - top * 2))
-            title.frame = NSRect(x: c.minX, y: Spacing.titleLine(H) - 16, width: c.width, height: 32)
-            bodyScroll.frame = c
+            title.frame = NSRect(x: c.minX, y: c.minY, width: c.width, height: 32)
+            bodyScroll.frame = NSRect(x: c.minX, y: c.minY + 56, width: c.width, height: max(0, c.height - 56))
         } else {
             [search, listScroll, title, footName].forEach { $0.isHidden = false }
-            // the search in the header, across the middle
-            search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: Spacing.titleLine(H) - 16, width: min(400, W - 80), height: 32)
+            // the search at the foot, across the middle (the space's name on the title's line)
+            search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: Spacing.footLine(H) - 16, width: min(400, W - 80), height: 32)
             // the notes from the side column's dashes to the line, the note from the line to the other side's, each
             // as far from the line as from its edge (a small window: from the window's edges)
             // (a small window: 40 in from its edges, 28 clear of the line, not 16: too near it)
@@ -490,8 +492,8 @@ final class SpacePage: Page {
                 }
             }
         }
-        // the space's name at the foot, in the middle, whatever is shown
-        footName.frame = NSRect(x: 0, y: Spacing.footLine(H) - 9, width: W, height: 18)
+        // the space's name on the title's line, in the middle, whatever is shown
+        footName.frame = NSRect(x: 40, y: Spacing.titleLine(H) - 16, width: max(0, W - 80), height: 32)
         list.frame.size.width = listScroll.contentSize.width
         list.layoutRows()
         placeWidgets(favs, others, W, H)
