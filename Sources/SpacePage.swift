@@ -458,22 +458,19 @@ final class SpacePage: Page {
         columnLine.isHidden = whole || away
         if whole || away {
             // FULL: the text across the whole window, the note's title on the title's line, the space's name on
-            // the line at the foot. ⌘H: in the middle, as wide as it stood beside the list, the space's name on the
-            // title's line, the note's title under it (as beside the list), the search at the foot
+            // the line at the foot. ⌘H: in the middle, as wide as it stood beside the list, the note's title on the
+            // title's line, the search at the foot (no space's name)
             listScroll.isHidden = true
             search.isHidden = whole
             title.isHidden = false
-            footName.isHidden = false
+            footName.isHidden = !whole
             let x = W * 0.28125 - 181.5
             let c = whole || !wide ? NSRect(x: 40, y: top, width: max(0, W - 80), height: max(0, H - top * 2))
                           : NSRect(x: x, y: top, width: W * 0.71875 + 181.5 - x, height: max(0, H - top * 2))
-            if whole {
-                title.frame = NSRect(x: c.minX, y: Spacing.titleLine(H) - 16, width: c.width, height: 32)
-                bodyScroll.frame = c
-            } else {
+            title.frame = NSRect(x: c.minX, y: Spacing.titleLine(H) - 16, width: c.width, height: 32)
+            bodyScroll.frame = c
+            if !whole {
                 search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: Spacing.footLine(H) - 16, width: min(400, W - 80), height: 32)
-                title.frame = NSRect(x: c.minX, y: c.minY, width: c.width, height: 32)
-                bodyScroll.frame = NSRect(x: c.minX, y: c.minY + 56, width: c.width, height: max(0, c.height - 56))
             }
         } else {
             [search, listScroll, title, footName].forEach { $0.isHidden = false }
