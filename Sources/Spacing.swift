@@ -17,8 +17,7 @@ enum Spacing {
     /// where what is shown begins across, from the left (and the right) edge: as far again
     static func inner(_ W: CGFloat) -> CGFloat { 2 * W * x }
     /// the middle of the title's line, from the top (and of the line at the foot, from the bottom)
-    /// (never nearer than 28 points: a small window's title not pressed against its top)
-    static func band(_ H: CGFloat) -> CGFloat { max(H * y, 28) }
+    static func band(_ H: CGFloat) -> CGFloat { H * y }
     /// where what is shown begins down, from the top (and ends, from the bottom): as far again
     static func innerTop(_ H: CGFloat) -> CGFloat { 2 * H * y }
     /// what is shown, between the buttons and under the title

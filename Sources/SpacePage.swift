@@ -457,7 +457,12 @@ final class SpacePage: Page {
         // (with the list; the list hidden or FULL, the title alone on its line: the text as far under it as it is
         // from the window's top, and as far above the foot's line)
         // (half as far from the title as the title is from the top)
-        let top = whole || Self.listHidden ? 1.5 * Spacing.band(H) + 8 : max(Spacing.innerTop(H), Spacing.band(H) + 48)
+        // the title's line and the foot's, and what is shown between them, as ReFile has them: on the bands in a
+        // large window; a small one's 12 points in from its top and 8 from its foot, what is shown 52 in from both
+        let traded = Arrange.bandsTraded
+        let headY = wide ? Spacing.titleLine(H) - 16 : (traded ? H - 8 - 32 : 12)
+        let footY = wide ? Spacing.footLine(H) - 16 : (traded ? 12 : H - 8 - 32)
+        let top: CGFloat = wide ? Spacing.innerTop(H) : 52
         columnLine.isHidden = whole || away
         if whole || away {
             // FULL: the text across the whole window, the note's title on the title's line, the space's name on
@@ -470,15 +475,15 @@ final class SpacePage: Page {
             let x = W * 0.28125 - 181.5
             let c = whole || !wide ? NSRect(x: 40, y: top, width: max(0, W - 80), height: max(0, H - top * 2))
                           : NSRect(x: x, y: top, width: W * 0.71875 + 181.5 - x, height: max(0, H - top * 2))
-            title.frame = NSRect(x: c.minX, y: Spacing.titleLine(H) - 16, width: c.width, height: 32)
+            title.frame = NSRect(x: c.minX, y: headY, width: c.width, height: 32)
             bodyScroll.frame = c
             if !whole {
-                search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: Spacing.footLine(H) - 16, width: min(400, W - 80), height: 32)
+                search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: footY, width: min(400, W - 80), height: 32)
             }
         } else {
             [search, listScroll, title, footName].forEach { $0.isHidden = false }
             // the search at the foot, across the middle (the space's name on the title's line)
-            search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: Spacing.footLine(H) - 16, width: min(400, W - 80), height: 32)
+            search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: footY, width: min(400, W - 80), height: 32)
             // the notes from the side column's dashes to the line, the note from the line to the other side's, each
             // as far from the line as from its edge (a small window: from the window's edges)
             // (a small window: 40 in from its edges, 28 clear of the line, not 16: too near it)
@@ -501,7 +506,7 @@ final class SpacePage: Page {
             }
         }
         // the space's name on the title's line, in the middle (in FULL on the line at the foot, the note's title on its own)
-        footName.frame = NSRect(x: 40, y: (whole ? Spacing.footLine(H) : Spacing.titleLine(H)) - 16, width: max(0, W - 80), height: 32)
+        footName.frame = NSRect(x: 40, y: (whole ? footY : headY), width: max(0, W - 80), height: 32)
         list.frame.size.width = listScroll.contentSize.width
         list.layoutRows()
         placeWidgets(favs, others, W, H)
