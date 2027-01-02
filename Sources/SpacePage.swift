@@ -471,8 +471,9 @@ final class SpacePage: Page {
             search.frame = NSRect(x: W / 2 - min(200, W / 2 - 40), y: Spacing.titleLine(H) - 16, width: min(400, W - 80), height: 32)
             // the notes from the side column's dashes to the line, the note from the line to the other side's, each
             // as far from the line as from its edge (a small window: from the window's edges)
-            let edge = wide ? Spacing.column(W) + 29 : 24
-            let gap = wide ? max(28, (W / 2 - edge) * 0.1) : 16
+            // (a small window: 40 in from its edges, 28 clear of the line, not 16: too near it)
+            let edge = wide ? Spacing.column(W) + 29 : 12
+            let gap = wide ? max(28, (W / 2 - edge) * 0.1) : 28
             let h = max(0, H - top * 2)
             columnLine.mirrored = Arrange.sidesTraded
             let line = columnLine.x(W, from: edge, to: W - edge, least: 2 * gap + 120)
